@@ -1,0 +1,2082 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Map as MapLibreMap, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { ArrowLeft, BookOpen, BrainCircuit, CalendarClock, Clock3, GraduationCap, Info, Layers3, MapPinned, RotateCcw, Sparkles, X } from 'lucide-react';
+import Timeline from './Timeline';
+import PolityDetailsSheet from './PolityDetailsSheet';
+import { useAtlasStore } from '../store/useAtlasStore';
+import { formatHistoricalYear } from '../data/timelinePeriods';
+import { createOHMYearFilter, isFeatureActiveInHistoricalYear } from '../data/temporalDateMath';
+import { getRegionalHistoryHint, isGreenlandCoordinate } from '../data/regionalHistoryHints';
+import { continentLabelsFeatureCollection } from '../data/continentalGeographyData';
+import { getEventMedia } from '../data/historicalMediaRegistry';
+import { buildEventConnectionsGeoJson } from '../data/eventGeodesicArcs';
+import { getHistoricalConnectionNarrative } from '../data/eventConnectionNarratives';
+import { eventFeatureCollection, ensureEventMarkerImages } from '../data/eventMarkers';
+import { getCitiesFeatureCollection, getCityById } from '../data/historicalCitiesData';
+import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../data/spatialCountryClassifier';
+import RegionalHintCard from './RegionalHintCard';
+import AiEventVisualizerModal from './AiEventVisualizerModal';
+import AiHistoryTutorModal from './AiHistoryTutorModal';
+import './MapLibreAtlasPrototype.css';
+
+const OPENFREEMAP_DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+const publicBasePath = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+setWorkerUrl(`${publicBasePath}/maplibre/maplibre-gl-worker.mjs`);
+const OPENHISTORICALMAP_STYLE = 'https://www.openhistoricalmap.org/map-styles/main/main.json';
+const BOUNDARY_INDEX_URL = '/data/boundaries/index.json';
+const EMPTY_FEATURE_COLLECTION = { type: 'FeatureCollection', features: [] };
+const ROME_CENTER = [12.4964, 41.9028];
+const isRomeCityCamera = (longitude, latitude, zoom) => zoom >= 9.7
+  && Math.abs(longitude - ROME_CENTER[0]) < 1.7
+  && Math.abs(latitude - ROME_CENTER[1]) < 1.15;
+const CITY_ARCHIVE_URL = 'https://www.digitalaugustanrome.org/';
+const boundaryDataCache = new Map();
+const boundaryRequests = new Map();
+const MAX_BOUNDARY_SHARDS_IN_CACHE = 2;
+
+function animateCamera(map, options) {
+  if (!map) return;
+  map.stop();
+  const { duration = 1100, curve = 1.42, speed = 1.08, ...camera } = options;
+  const reduceMotion = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) {
+    map.jumpTo(camera);
+    return;
+  }
+  map.flyTo({ ...camera, duration, curve, speed, essential: false });
+}
+
+function setMapStylePreservingView(map, style, afterStyleLoad) {
+  if (!map) return;
+  map.stop();
+  const center = map.getCenter();
+  const camera = { center: [center.lng, center.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+  map.once('style.load', () => {
+    if (afterStyleLoad) afterStyleLoad();
+    else map.jumpTo(camera);
+  });
+  map.setStyle(style, { diff: false });
+}
+
+function hashText(value) {
+  let hash = 2166136261;
+  const text = String(value || 'unknown');
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function hslToHex(hue, saturation, lightness) {
+  const chroma = (1 - Math.abs((2 * lightness) - 1)) * saturation;
+  const section = hue / 60;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const offset = lightness - (chroma / 2);
+  const [red, green, blue] = section < 1 ? [chroma, secondary, 0]
+    : section < 2 ? [secondary, chroma, 0]
+      : section < 3 ? [0, chroma, secondary]
+        : section < 4 ? [0, secondary, chroma]
+          : section < 5 ? [secondary, 0, chroma]
+            : [chroma, 0, secondary];
+  const channel = (value) => Math.round((value + offset) * 255).toString(16).padStart(2, '0');
+  return `#${channel(red)}${channel(green)}${channel(blue)}`;
+}
+
+function colorForPolity(feature) {
+  const properties = feature?.properties || {};
+  const identity = properties.SeshatID || properties.Name || properties.Type || 'unknown';
+  const hue = (hashText(identity) * 137.507764) % 360;
+  return hslToHex(hue, 0.58, 0.59);
+}
+
+function cleanPolityName(value) {
+  return String(value || 'Территория без названия').replace(/^\(|\)$/g, '').trim();
+}
+
+async function loadBoundaryJson(url) {
+  if (boundaryDataCache.has(url)) {
+    const value = boundaryDataCache.get(url);
+    boundaryDataCache.delete(url);
+    boundaryDataCache.set(url, value);
+    return value;
+  }
+
+  let request = boundaryRequests.get(url);
+  if (!request) {
+    request = (async () => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Картографический пакет не загрузился (${response.status})`);
+      if (!url.endsWith('.geojson.gz')) return response.json();
+      if (typeof DecompressionStream === 'undefined') throw new Error('Этот браузер не умеет распаковывать локальный архив GeoJSON');
+      const bytes = await response.arrayBuffer();
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(stream).text());
+    })();
+    boundaryRequests.set(url, request);
+  }
+
+  try {
+    const value = await request;
+    boundaryDataCache.delete(url);
+    boundaryDataCache.set(url, value);
+    const shardKeys = Array.from(boundaryDataCache.keys()).filter((key) => key !== BOUNDARY_INDEX_URL);
+    while (shardKeys.length > MAX_BOUNDARY_SHARDS_IN_CACHE) boundaryDataCache.delete(shardKeys.shift());
+    return value;
+  } finally {
+    if (boundaryRequests.get(url) === request) boundaryRequests.delete(url);
+  }
+}
+
+function preparePoliticalFeatures(collection, year) {
+  const features = [];
+  const featureIdsByPolity = new Map();
+  (collection?.features || []).forEach((feature) => {
+    if (!feature?.geometry || !isFeatureActiveInHistoricalYear(feature.properties, year)) return;
+    const sourceProperties = feature.properties || {};
+    const identity = String(sourceProperties.SeshatID || sourceProperties.Name || `unknown-${features.length}`);
+    const id = features.length + 1;
+    const properties = {
+      ...sourceProperties,
+      __miraPolityKey: identity,
+      __miraColor: colorForPolity(feature),
+    };
+    features.push({ ...feature, id, properties });
+    if (!featureIdsByPolity.has(identity)) featureIdsByPolity.set(identity, []);
+    featureIdsByPolity.get(identity).push(id);
+  });
+  return {
+    data: { type: 'FeatureCollection', features },
+    featureIdsByPolity,
+  };
+}
+
+function clearFeatureStates(map, ids, stateName) {
+  if (!map || !ids?.length || !map.getSource('mira-political-units')) return;
+  ids.forEach((id) => {
+    try {
+      map.removeFeatureState({ source: 'mira-political-units', id }, stateName);
+    } catch (error) {
+      // A style change or a new time slice may already have retired this feature id.
+    }
+  });
+}
+
+function installPrototypeLayers(map) {
+  if (!map.getSource('mira-political-units')) {
+    map.addSource('mira-political-units', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+      maxzoom: 12,
+      tolerance: 0.2,
+      buffer: 64,
+    });
+  }
+  if (!map.getLayer('mira-political-fill')) {
+    map.addLayer({
+      id: 'mira-political-fill',
+      type: 'fill',
+      source: 'mira-political-units',
+      paint: {
+        'fill-color': ['get', '__miraColor'],
+        'fill-opacity': ['case',
+          ['boolean', ['feature-state', 'selected'], false], 0.45,
+          ['boolean', ['feature-state', 'hover'], false], 0.32,
+          0.22,
+        ],
+        'fill-outline-color': 'rgba(255,255,255,0.14)',
+        'fill-color-transition': { duration: 180, delay: 0 },
+        'fill-opacity-transition': { duration: 180, delay: 0 },
+      },
+    });
+  }
+  if (!map.getLayer('mira-political-outline')) {
+    map.addLayer({
+      id: 'mira-political-outline',
+      type: 'line',
+      source: 'mira-political-units',
+      paint: {
+        'line-color': ['case',
+          ['boolean', ['feature-state', 'selected'], false], '#38bdf8',
+          ['boolean', ['feature-state', 'hover'], false], '#ffffff',
+          ['get', '__miraColor'],
+        ],
+        'line-width': ['case',
+          ['boolean', ['feature-state', 'selected'], false], 2.0,
+          ['boolean', ['feature-state', 'hover'], false], 1.8,
+          ['interpolate', ['linear'], ['zoom'], 1, 0.55, 5, 0.8, 10, 1.35, 14, 2],
+        ],
+        'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.95, 0.9],
+        'line-color-transition': { duration: 180, delay: 0 },
+        'line-width-transition': { duration: 180, delay: 0 },
+      },
+    });
+  }
+
+  if (!map.getSource('mira-continent-labels')) {
+    map.addSource('mira-continent-labels', {
+      type: 'geojson',
+      data: continentLabelsFeatureCollection,
+    });
+  }
+  if (!map.getLayer('mira-continent-labels-l1')) {
+    map.addLayer({
+      id: 'mira-continent-labels-l1',
+      type: 'symbol',
+      source: 'mira-continent-labels',
+      filter: ['<=', ['get', 'minzoom'], 1.5],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 1, 11, 2.5, 14, 4.5, 18],
+        'text-letter-spacing': 0.22,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': ['get', 'color'],
+        'text-halo-color': ['get', 'haloColor'],
+        'text-halo-width': 1.8,
+        'text-opacity': ['interpolate', ['linear'], ['zoom'], 0.5, 0.75, 2, 0.95, 4.2, 0.9, 4.8, 0],
+      },
+    });
+  }
+  if (!map.getLayer('mira-continent-labels-l2')) {
+    map.addLayer({
+      id: 'mira-continent-labels-l2',
+      type: 'symbol',
+      source: 'mira-continent-labels',
+      filter: ['>', ['get', 'minzoom'], 1.5],
+      minzoom: 2.5,
+      maxzoom: 7.2,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Medium'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10, 5, 12, 7, 14],
+        'text-letter-spacing': 0.16,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': ['get', 'color'],
+        'text-halo-color': ['get', 'haloColor'],
+        'text-halo-width': 1.5,
+        'text-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0, 3.2, 0.9, 6.5, 0.9, 7.2, 0],
+      },
+    });
+  }
+
+  if (!map.getSource('mira-event-connections')) {
+    map.addSource('mira-event-connections', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-event-connections-glow')) {
+    map.addLayer({
+      id: 'mira-event-connections-glow',
+      type: 'line',
+      source: 'mira-event-connections',
+      paint: {
+        'line-color': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          '#f59e0b',
+          '#06b6d4',
+        ],
+        'line-width': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          5.5,
+          3.2,
+        ],
+        'line-opacity': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          0.85,
+          0.4,
+        ],
+        'line-blur': 2.5,
+      },
+    });
+  }
+  if (!map.getLayer('mira-event-connections-core')) {
+    map.addLayer({
+      id: 'mira-event-connections-core',
+      type: 'line',
+      source: 'mira-event-connections',
+      paint: {
+        'line-color': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          '#ffffff',
+          '#a5f3fc',
+        ],
+        'line-width': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          2.6,
+          1.5,
+        ],
+        'line-opacity': [
+          'case',
+          ['boolean', ['get', 'active'], false],
+          0.95,
+          0.7,
+        ],
+        'line-dasharray': [3, 2],
+      },
+    });
+  }
+  if (!map.getLayer('mira-event-connections-hit')) {
+    map.addLayer({
+      id: 'mira-event-connections-hit',
+      type: 'line',
+      source: 'mira-event-connections',
+      paint: {
+        'line-width': 18,
+        'line-opacity': 0.001,
+      },
+    });
+  }
+
+  ensureEventMarkerImages(map);
+
+  if (map.getSource('mira-events') && !map.getSource('mira-events').cluster) {
+    ['mira-event-labels', 'mira-event-points', 'mira-event-photo-beacons', 'mira-event-cluster-count', 'mira-event-clusters'].forEach((id) => {
+      if (map.getLayer(id)) map.removeLayer(id);
+    });
+    map.removeSource('mira-events');
+  }
+
+  if (!map.getSource('mira-events')) {
+    map.addSource('mira-events', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+      cluster: true,
+      clusterMaxZoom: 7,
+      clusterRadius: 36,
+    });
+  }
+
+  if (!map.getLayer('mira-event-clusters')) {
+    map.addLayer({
+      id: 'mira-event-clusters',
+      type: 'symbol',
+      source: 'mira-events',
+      filter: ['has', 'point_count'],
+      layout: {
+        'icon-image': 'mira-cluster-badge',
+        'icon-size': [
+          'interpolate',
+          ['linear'],
+          ['get', 'point_count'],
+          2, 0.82,
+          8, 0.95,
+          25, 1.15,
+        ],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': false,
+        'icon-padding': 2,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-event-cluster-count')) {
+    map.addLayer({
+      id: 'mira-event-cluster-count',
+      type: 'symbol',
+      source: 'mira-events',
+      filter: ['has', 'point_count'],
+      layout: {
+        'text-field': ['get', 'point_count_abbreviated'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 12,
+        'text-allow-overlap': true,
+        'text-ignore-placement': false,
+      },
+      paint: {
+        'text-color': '#ffffff',
+        'text-halo-color': '#071018',
+        'text-halo-width': 1.6,
+      },
+    });
+  }
+
+  if (map.getLayer('mira-event-points')) {
+    const existingLayer = map.getLayer('mira-event-points');
+    if (existingLayer.type !== 'symbol') {
+      map.removeLayer('mira-event-points');
+    }
+  }
+
+  if (!map.getLayer('mira-event-points')) {
+    map.addLayer({
+      id: 'mira-event-points',
+      type: 'symbol',
+      source: 'mira-events',
+      filter: ['!', ['has', 'point_count']],
+      layout: {
+        'icon-image': [
+          'case',
+          ['boolean', ['get', 'hasImage'], false],
+          'mira-marker-amber',
+          'mira-marker-cyan',
+        ],
+        'icon-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 0.65,
+          5, 0.85,
+          10, 1.1,
+        ],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': false,
+        'icon-padding': 4,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-event-labels')) {
+    map.addLayer({
+      id: 'mira-event-labels',
+      type: 'symbol',
+      source: 'mira-events',
+      filter: ['!', ['has', 'point_count']],
+      minzoom: 4.8,
+      layout: {
+        'text-field': ['get', 'title'],
+        'text-font': ['Noto Sans Medium'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 10, 10, 13],
+        'text-offset': [0, 1.25],
+        'text-anchor': 'top',
+        'text-max-width': 13,
+        'text-optional': true,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': '#fff2d6',
+        'text-halo-color': 'rgba(7,12,17,0.92)',
+        'text-halo-width': 1.6,
+      },
+    });
+  }
+
+  if (!map.getSource('mira-cities')) {
+    map.addSource('mira-cities', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+
+  if (!map.getLayer('mira-city-points')) {
+    map.addLayer({
+      id: 'mira-city-points',
+      type: 'symbol',
+      source: 'mira-cities',
+      layout: {
+        'icon-image': 'mira-city-beacon',
+        'icon-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 0.7,
+          4, 0.85,
+          8, 1.05,
+          12, 1.25,
+        ],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-padding': 4,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-city-labels')) {
+    map.addLayer({
+      id: 'mira-city-labels',
+      type: 'symbol',
+      source: 'mira-cities',
+      minzoom: 3.0,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Medium'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10, 6, 12, 10, 14],
+        'text-offset': [0, 1.35],
+        'text-anchor': 'top',
+        'text-max-width': 12,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': '#fef08a',
+        'text-halo-color': 'rgba(13, 9, 20, 0.95)',
+        'text-halo-width': 1.8,
+      },
+    });
+  }
+}
+
+function addHistoricalBasemapDateFilter(map, year, filterCache) {
+  const dateFilter = createOHMYearFilter(year);
+  (map.getStyle()?.layers || []).forEach((layer) => {
+    if (layer.source !== 'ohm') return;
+    const cacheKey = `${layer.id}`;
+    if (!filterCache.has(cacheKey)) filterCache.set(cacheKey, layer.filter || ['all']);
+    map.setFilter(layer.id, ['all', filterCache.get(cacheKey), dateFilter]);
+  });
+}
+
+function setModernContextVisibility(map, year, stylePropertyCache) {
+  if (!map.getStyle()) return;
+  const showModernDetail = Number(year) >= 1750;
+  (map.getStyle().layers || []).forEach((layer) => {
+    if (layer.source !== 'openmaptiles') return;
+    const key = `${layer.id}`;
+    const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
+    if (layer.type === 'symbol') {
+      if (!stylePropertyCache.has(`${key}:visibility`)) {
+        stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
+      }
+      const originalVisibility = stylePropertyCache.get(`${key}:visibility`);
+      map.setLayoutProperty(layer.id, 'visibility', showModernDetail ? originalVisibility : 'none');
+    }
+    if (layer.type === 'line' && /(transportation|highway|railway|boundary|admin)/.test(descriptor)) {
+      if (!stylePropertyCache.has(`${key}:line-opacity`)) {
+        stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
+      }
+      const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
+      map.setPaintProperty(layer.id, 'line-opacity', showModernDetail ? originalOpacity : 0.16);
+    }
+  });
+}
+
+function applyDarkMapPalette(map) {
+  const layers = map.getStyle()?.layers || [];
+  layers.forEach((layer) => {
+    if (layer.id === 'background' && layer.type === 'background') {
+      map.setPaintProperty(layer.id, 'background-color', '#1e2933');
+    }
+    if (layer.type === 'fill' && layer.source === 'openmaptiles' && layer['source-layer'] === 'water') {
+      map.setPaintProperty(layer.id, 'fill-color', '#062338');
+    }
+    if (layer.type === 'fill' && (layer.id === 'landcover_glacier' || layer.id === 'landcover_ice_shelf' || /glacier|ice/i.test(layer.id))) {
+      map.setPaintProperty(layer.id, 'fill-color', '#f8fafc');
+      map.setPaintProperty(layer.id, 'fill-opacity', 0.98);
+      if (typeof map.setLayerZoomRange === 'function') {
+        try { map.setLayerZoomRange(layer.id, 0, 24); } catch (e) { /* keep visible across zoom */ }
+      }
+    }
+    if (layer.type === 'line' && layer.source === 'openmaptiles' && layer['source-layer'] === 'waterway') {
+      map.setPaintProperty(layer.id, 'line-color', '#17445a');
+    }
+  });
+}
+
+function applyHistoricalMapPalette(map) {
+  const layers = map.getStyle()?.layers || [];
+  const colorByLayer = {
+    background: ['background-color', '#061a2a'],
+    land: ['fill-color', '#263a40'],
+    landuse_areas_earth: ['fill-color', '#314449'],
+    water_areas: ['fill-color', '#08263d'],
+    water_areas_ne: ['fill-color', '#08263d'],
+  };
+  layers.forEach((layer) => {
+    const explicitColor = colorByLayer[layer.id];
+    if (explicitColor) map.setPaintProperty(layer.id, explicitColor[0], explicitColor[1]);
+    if (layer.type === 'symbol') {
+      map.setPaintProperty(layer.id, 'text-color', '#e7f0f2');
+      map.setPaintProperty(layer.id, 'text-halo-color', '#07141d');
+      map.setPaintProperty(layer.id, 'text-halo-width', 1.4);
+    }
+    const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
+    if (layer.type === 'fill' && /glacier|ice/.test(descriptor)) {
+      map.setPaintProperty(layer.id, 'fill-color', '#f8fafc');
+      map.setPaintProperty(layer.id, 'fill-opacity', 0.98);
+      if (typeof map.setLayerZoomRange === 'function') {
+        try { map.setLayerZoomRange(layer.id, 0, 24); } catch (e) { /* keep visible across zoom */ }
+      }
+    }
+    if (layer.type === 'line' && /waterway|waterway_lines/.test(descriptor)) {
+      map.setPaintProperty(layer.id, 'line-color', '#3d8199');
+    }
+  });
+}
+
+function historicalName(name, coordinates = null) {
+  const clean = cleanPolityName(name);
+  if (coordinates && Array.isArray(coordinates)) {
+    const spatial = resolveCountryFromCoordinates(coordinates[0], coordinates[1]);
+    if (spatial && isImperialColonialHolding(clean)) {
+      if (spatial.key === 'egypt') {
+        return 'Египет (Британское управление)';
+      }
+      if (spatial.key === 'india') {
+        return 'Индия (Британский Радж)';
+      }
+      return `${spatial.nameRu} (${clean})`;
+    }
+  }
+  const translated = {
+    'Roman Empire': 'Римская империя',
+    'Roman Republic': 'Римская республика',
+    'Ptolemaic Kingdom': 'Птолемеевское царство',
+    'Han Dynasty': 'Династия Хань',
+    'Parthian Empire': 'Парфянская держава',
+    'Byzantine Empire': 'Византийская империя',
+    'Mongol Empire': 'Монгольская империя',
+    'Achaemenid Empire': 'Держава Ахеменидов',
+    'British Empire': 'Британская империя',
+    'British Africa': 'Британская Африка',
+    'British Raj': 'Британский Радж (Индия)',
+    'Kingdom of Great Britain': 'Великобритания',
+    'Ottoman Empire': 'Османская империя',
+    'Russian Empire': 'Российская империя',
+    'German Empire': 'Германская империя',
+    'French Third Republic': 'Французская Республика',
+    'Second French Empire': 'Французская империя',
+    'Spanish Empire': 'Испанская империя',
+    'Empire of Japan': 'Японская империя',
+  };
+  return translated[clean] || clean;
+}
+
+function dateRangeLabel(properties) {
+  const start = Number(properties?.FromYear);
+  const end = Number(properties?.ToYear);
+  const startText = Number.isFinite(start) ? formatHistoricalYear(start) : 'начало не указано';
+  const endText = Number.isFinite(end) ? formatHistoricalYear(end) : 'конец не указан';
+  return `${startText} — ${endText}`;
+}
+
+const MapLibreAtlasPrototype = ({
+  selectedYear,
+  onYearChange,
+  events = [],
+  allEvents = [],
+  onReturn,
+  onSelectEvent,
+  onSelectCity,
+  onBoundaryCoverage,
+  mapLayers = null,
+  embedded = false,
+  romeFocusRequest = 0,
+  worldFocusRequest = 0,
+  selectedPolity: controlledSelectedPolity,
+  onSelectPolity,
+  selectedRegionalHint: controlledRegionalHint,
+  onSelectRegionalHint,
+}) => {
+  const mapElementRef = useRef(null);
+  const mapRef = useRef(null);
+  const selectedYearRef = useRef(selectedYear);
+  const baseStyleRef = useRef('dark');
+  const activeFeatureIdsRef = useRef(new Map());
+  const hoveredIdsRef = useRef([]);
+  const selectedIdsRef = useRef([]);
+  const hoveredGroupRef = useRef(null);
+  const baseOHMFiltersRef = useRef(new Map());
+  const modernStylePropertiesRef = useRef(new Map());
+  const modernVisibilityRef = useRef(null);
+  const eventLookupRef = useRef(new Map());
+  const layerEventCleanupRef = useRef(null);
+  const onSelectEventRef = useRef(onSelectEvent);
+  const onSelectCityRef = useRef(onSelectCity);
+  onSelectCityRef.current = onSelectCity;
+  const archiveStyleAutoAppliedRef = useRef(false);
+  const manualBasemapOverrideRef = useRef(false);
+  const lastRomeFocusRequestRef = useRef(romeFocusRequest);
+  const lastWorldFocusRequestRef = useRef(worldFocusRequest);
+  const pendingCameraActionRef = useRef(null);
+  const cameraCommandIdRef = useRef(0);
+  const [mapReady, setMapReady] = useState(false);
+  const [styleRevision, setStyleRevision] = useState(0);
+  const [baseStyle, setBaseStyle] = useState('dark');
+  const [mapError, setMapError] = useState('');
+  const [indexData, setIndexData] = useState(null);
+  const [loadedShard, setLoadedShard] = useState(null);
+  const [boundaryLoading, setBoundaryLoading] = useState(true);
+  const [boundaryError, setBoundaryError] = useState('');
+  const [boundariesVisible, setBoundariesVisible] = useState(true);
+  const [eventsVisible, setEventsVisible] = useState(true);
+  const [citiesVisible, setCitiesVisible] = useState(true);
+  const onSelectPolityRef = useRef(onSelectPolity);
+  onSelectPolityRef.current = onSelectPolity;
+  const [internalSelectedPolity, setInternalSelectedPolity] = useState(null);
+  const selectedPolity = controlledSelectedPolity !== undefined ? controlledSelectedPolity : internalSelectedPolity;
+  const setSelectedPolity = useCallback((val) => {
+    setInternalSelectedPolity(val);
+    onSelectPolityRef.current?.(val);
+  }, []);
+  const onSelectRegionalHintRef = useRef(onSelectRegionalHint);
+  onSelectRegionalHintRef.current = onSelectRegionalHint;
+  const [internalRegionalHint, setInternalRegionalHint] = useState(null);
+  const [regionalHintCoords, setRegionalHintCoords] = useState(null);
+  const activeRegionalHint = controlledRegionalHint !== undefined ? controlledRegionalHint : internalRegionalHint;
+  const setRegionalHint = useCallback((val) => {
+    setInternalRegionalHint(val);
+    onSelectRegionalHintRef.current?.(val);
+  }, []);
+  const [hoveredPolity, setHoveredPolity] = useState(null);
+  const hoveredEventRef = useRef(null);
+  const [hoveredEvent, setHoveredEventState] = useState(null);
+  const setHoveredEvent = useCallback((val) => {
+    hoveredEventRef.current = val;
+    setHoveredEventState(val);
+  }, []);
+  const [hoveredCluster, setHoveredCluster] = useState(null);
+  const [hoveredCity, setHoveredCity] = useState(null);
+  const [hoveredConnection, setHoveredConnection] = useState(null);
+  const [selectedConnection, setSelectedConnection] = useState(null);
+  const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 });
+  const [viewport, setViewport] = useState({ longitude: 21, latitude: 34, zoom: 1.7 });
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [selectedMapEvent, setSelectedMapEvent] = useState(null);
+  const [brokenHoverImages, setBrokenHoverImages] = useState(() => new Set());
+  const [aiVisualizerEvent, setAiVisualizerEvent] = useState(null);
+  const [isTutorOpen, setIsTutorOpen] = useState(false);
+  const [tutorEvent, setTutorEvent] = useState(null);
+  const [timelineOpen, setTimelineOpen] = useState(true);
+  const [showSourceNote, setShowSourceNote] = useState(true);
+
+  selectedYearRef.current = selectedYear;
+  onSelectEventRef.current = onSelectEvent;
+
+  useEffect(() => {
+    if (regionalHintCoords) {
+      const nextHint = getRegionalHistoryHint(regionalHintCoords.lng, regionalHintCoords.lat, selectedYear);
+      setRegionalHint(nextHint);
+    }
+  }, [regionalHintCoords, selectedYear, setRegionalHint]);
+
+  useEffect(() => {
+    baseStyleRef.current = baseStyle;
+  }, [baseStyle]);
+
+  useEffect(() => {
+    if (!mapLayers) return;
+    setBoundariesVisible(mapLayers.boundaries !== false);
+    setEventsVisible(mapLayers.events !== false);
+    setCitiesVisible(mapLayers.cities !== false);
+  }, [mapLayers?.boundaries, mapLayers?.cities, mapLayers?.events]);
+
+  const selectedWindow = useMemo(
+    () => indexData?.windows?.find((window) => Number(selectedYear) >= window.validFrom && Number(selectedYear) <= window.validTo) || null,
+    [indexData, selectedYear],
+  );
+  const preparedPolities = useMemo(
+    () => preparePoliticalFeatures(loadedShard?.data, selectedYear),
+    [loadedShard, selectedYear],
+  );
+  const isArchiveCityFocus = viewport.zoom >= 9.7
+    && Math.abs(viewport.longitude - ROME_CENTER[0]) < 1.7
+    && Math.abs(viewport.latitude - ROME_CENTER[1]) < 1.15;
+  const archiveDateMatches = Number(selectedYear) >= -33 && Number(selectedYear) <= 14;
+
+  const clearHoverState = useCallback((map = mapRef.current) => {
+    clearFeatureStates(map, hoveredIdsRef.current, 'hover');
+    hoveredIdsRef.current = [];
+    hoveredGroupRef.current = null;
+    setHoveredPolity(null);
+  }, []);
+
+  const clearSelectedState = useCallback((map = mapRef.current) => {
+    clearFeatureStates(map, selectedIdsRef.current, 'selected');
+    selectedIdsRef.current = [];
+    setSelectedPolity(null);
+    setSelectedConnection(null);
+    setHoveredConnection(null);
+  }, [setSelectedPolity]);
+
+  useEffect(() => {
+    if (!selectedPolity && selectedIdsRef.current.length) {
+      clearFeatureStates(mapRef.current, selectedIdsRef.current, 'selected');
+      selectedIdsRef.current = [];
+    }
+  }, [selectedPolity]);
+
+  useEffect(() => {
+    let active = true;
+    loadBoundaryJson(BOUNDARY_INDEX_URL)
+      .then((data) => { if (active) setIndexData(data); })
+      .catch((error) => { if (active) setBoundaryError(error.message || 'Не удалось прочитать индекс границ'); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedWindow?.file) {
+      setLoadedShard(null);
+      setBoundaryLoading(false);
+      return undefined;
+    }
+    let active = true;
+    const file = `/data/boundaries/${selectedWindow.file}`;
+    setBoundaryLoading(true);
+    setBoundaryError('');
+    setLoadedShard(null);
+    const requestTimer = window.setTimeout(() => {
+      loadBoundaryJson(file)
+        .then((data) => { if (active) { setLoadedShard({ file, data }); setBoundaryLoading(false); } })
+        .catch((error) => { if (active) { setBoundaryError(error.message || 'Исторические границы не загрузились'); setBoundaryLoading(false); } });
+    }, 55);
+    return () => {
+      active = false;
+      window.clearTimeout(requestTimer);
+    };
+  }, [selectedWindow?.file]);
+
+  useEffect(() => {
+    if (!mapElementRef.current || mapRef.current) return undefined;
+    let disposed = false;
+    const map = new MapLibreMap({
+      container: mapElementRef.current,
+      style: OPENFREEMAP_DARK_STYLE,
+      center: [21, 34],
+      zoom: 1.7,
+      minZoom: 1.1,
+      maxZoom: 18,
+      maxPitch: 55,
+      pitch: 0,
+      attributionControl: { compact: true },
+      cooperativeGestures: true,
+      dragRotate: true,
+      pitchWithRotate: true,
+      fadeDuration: 150,
+      preserveDrawingBuffer: false,
+    });
+    mapRef.current = map;
+    map.addControl(new ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
+
+    const updateViewport = () => {
+      const center = map.getCenter();
+      setViewport({ longitude: center.lng, latitude: center.lat, zoom: map.getZoom() });
+    };
+
+    const attachLayerHandlers = () => {
+      if (layerEventCleanupRef.current) layerEventCleanupRef.current();
+      const clearPreviousHover = () => {
+        clearFeatureStates(map, hoveredIdsRef.current, 'hover');
+        hoveredIdsRef.current = [];
+        hoveredGroupRef.current = null;
+      };
+
+      const handleCityClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const cityId = feature.properties?.cityId || feature.id;
+        const city = getCityById(cityId);
+        if (city) {
+          clearHoverState(map);
+          setHoveredCity(null);
+          setHoveredEvent(null);
+          setHoveredCluster(null);
+          onSelectCityRef.current?.(city);
+        }
+      };
+
+      const handleEventClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const record = eventLookupRef.current.get(String(feature.properties?.eventId));
+        if (!record) return;
+        clearHoverState(map);
+        clearSelectedState(map);
+        setHoveredEvent(null);
+        setHoveredCity(null);
+        setHoveredCluster(null);
+        setRegionalHint(null);
+        setRegionalHintCoords(null);
+        setSelectedMapEvent(record);
+        onSelectEventRef.current?.(record);
+        const isRomeCityEvent = Math.abs(record.longitude - ROME_CENTER[0]) < 1.7 && Math.abs(record.latitude - ROME_CENTER[1]) < 1.15;
+        const zoom = isRomeCityEvent ? Math.max(map.getZoom(), 11.2) : Math.max(4.7, Math.min(map.getZoom(), 7.2));
+        animateCamera(map, { center: [record.longitude, record.latitude], zoom, duration: isRomeCityEvent ? 1250 : 1050, curve: 1.38, offset: [0, -70] });
+      };
+
+      const handleClusterClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        setRegionalHint(null);
+        setRegionalHintCoords(null);
+        setHoveredCluster(null);
+        const clusterId = feature.properties?.cluster_id;
+        const source = map.getSource('mira-events');
+        if (!source || typeof source.getClusterExpansionZoom !== 'function') return;
+        source.getClusterExpansionZoom(clusterId, (error, zoom) => {
+          if (!error && Number.isFinite(zoom)) animateCamera(map, { center: feature.geometry.coordinates, zoom: Math.min(zoom + 0.35, 11), duration: 720, curve: 1.25 });
+        });
+      };
+
+      const handleConnectionClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const props = feature.properties || {};
+        setSelectedConnection({
+          connectionId: props.connectionId,
+          sourceId: props.sourceId,
+          targetId: props.targetId,
+          sourceTitle: props.sourceTitle,
+          targetTitle: props.targetTitle,
+          sourceYear: props.sourceYear,
+          targetYear: props.targetYear,
+          narrative: props.narrative,
+          relationType: props.relationType,
+          yearsSpan: props.yearsSpan,
+        });
+      };
+
+      const handlePolityClick = (event) => {
+        const anyMarkerHits = map.queryRenderedFeatures(
+          [[event.point.x - 14, event.point.y - 14], [event.point.x + 14, event.point.y + 14]],
+          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id)) }
+        );
+        if (anyMarkerHits.length > 0) return;
+
+        const chosenFeature = (event.features || []).find((f) => {
+          const n = String(f.properties?.Name || '');
+          return !n.startsWith('(') && !n.endsWith(')');
+        }) || event.features?.[0];
+        if (!chosenFeature) return;
+        event.preventDefault();
+        setRegionalHint(null);
+        setRegionalHintCoords(null);
+        clearHoverState(map);
+        setHoveredPolity(null);
+        clearFeatureStates(map, selectedIdsRef.current, 'selected');
+        const properties = chosenFeature.properties || {};
+        const group = String(properties.__miraPolityKey || properties.SeshatID || properties.Name || 'unknown');
+        const ids = activeFeatureIdsRef.current.get(group) || [chosenFeature.id];
+        ids.forEach((id) => {
+          try { map.setFeatureState({ source: 'mira-political-units', id }, { selected: true }); } catch (error) { /* style may be reloading */ }
+        });
+        selectedIdsRef.current = ids;
+        const clickCoords = event.lngLat ? [event.lngLat.lng, event.lngLat.lat] : null;
+        setSelectedPolity({
+          name: historicalName(properties.Name, clickCoords),
+          originalName: properties.Name,
+          seshatId: properties.SeshatID,
+          type: properties.Type,
+          fromYear: Number(properties.FromYear),
+          toYear: Number(properties.ToYear),
+          color: properties.__miraColor,
+          interval: dateRangeLabel(properties),
+          coordinates: clickCoords,
+        });
+      };
+
+      const handleBackgroundClick = (event) => {
+        const hits = map.queryRenderedFeatures(event.point, { layers: ['mira-political-fill'] });
+        if (hits.length > 0) return;
+        const anyMarkerHits = map.queryRenderedFeatures(
+          [[event.point.x - 14, event.point.y - 14], [event.point.x + 14, event.point.y + 14]],
+          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id)) }
+        );
+        if (anyMarkerHits.length > 0) return;
+        const connLayers = ['mira-event-connections-hit', 'mira-event-connections-glow'].filter((id) => map.getLayer(id));
+        if (connLayers.length > 0) {
+          const connHits = map.queryRenderedFeatures(event.point, { layers: connLayers });
+          if (connHits.length > 0) return;
+        }
+
+        clearSelectedState(map);
+        setSelectedMapEvent(null);
+        setHoveredEvent(null);
+        setHoveredCity(null);
+        setHoveredCluster(null);
+        setSelectedConnection(null);
+        setHoveredConnection(null);
+
+        const { lng, lat } = event.lngLat;
+        const isGreenland = isGreenlandCoordinate(lng, lat);
+        const isAntarctica = Number.isFinite(lat) && lat <= -60;
+
+        if (!isGreenland && !isAntarctica) {
+          const styleLayers = map.getStyle()?.layers || [];
+          const waterLayerIds = styleLayers
+            .filter((l) => l['source-layer'] === 'water' || l.id === 'water' || l.id === 'water_areas' || l.id === 'water_areas_ne')
+            .map((l) => l.id);
+          const waterHits = waterLayerIds.length > 0
+            ? map.queryRenderedFeatures(event.point, { layers: waterLayerIds })
+            : [];
+          const landLayerIds = styleLayers
+            .filter((l) => l['source-layer'] === 'landcover' || l['source-layer'] === 'landuse' || l.id === 'land' || l.id === 'landuse_areas_earth')
+            .map((l) => l.id);
+          const landHits = landLayerIds.length > 0
+            ? map.queryRenderedFeatures(event.point, { layers: landLayerIds })
+            : [];
+
+          if (waterHits.length > 0 && landHits.length === 0) {
+            setRegionalHint(null);
+            setRegionalHintCoords(null);
+            return;
+          }
+        }
+
+        const hint = getRegionalHistoryHint(lng, lat, selectedYearRef.current);
+        setRegionalHint(hint);
+        setRegionalHintCoords({ lng, lat });
+      };
+
+      const handleGlobalMouseMove = (event) => {
+        if (!map || !map.isStyleLoaded()) return;
+        const point = event.point;
+        const bbox = [[point.x - 14, point.y - 14], [point.x + 14, point.y + 14]];
+
+        // 1. Check Historical Cities
+        const cityLayers = ['mira-city-points', 'mira-city-labels'].filter((id) => map.getLayer(id));
+        if (cityLayers.length > 0) {
+          const cityFeatures = map.queryRenderedFeatures(bbox, { layers: cityLayers });
+          if (cityFeatures.length > 0) {
+            const cityId = cityFeatures[0].properties?.cityId || cityFeatures[0].id;
+            const city = getCityById(cityId);
+            if (city) {
+              clearHoverState(map);
+              setHoveredEvent(null);
+              setHoveredCluster(null);
+              setHoveredConnection(null);
+              setHoveredCity({
+                ...city,
+                screenX: point.x,
+                screenY: point.y,
+              });
+              map.getCanvas().style.cursor = 'pointer';
+              return;
+            }
+          }
+        }
+
+        // 2. Check Event Clusters
+        const clusterLayers = ['mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id));
+        if (clusterLayers.length > 0) {
+          const clusterFeatures = map.queryRenderedFeatures(bbox, { layers: clusterLayers });
+          if (clusterFeatures.length > 0) {
+            const clusterFeat = clusterFeatures[0];
+            const clusterId = clusterFeat.properties?.cluster_id;
+            const pointCount = clusterFeat.properties?.point_count || 2;
+            const source = map.getSource('mira-events');
+            if (source && typeof source.getClusterLeaves === 'function' && clusterId != null) {
+              source.getClusterLeaves(clusterId, 8, 0, (err, leaves) => {
+                if (err || !leaves) return;
+                const clusterEvents = leaves.map((leaf) => {
+                  const evId = String(leaf.properties?.eventId || leaf.id || '');
+                  return eventLookupRef.current.get(evId) || leaf.properties;
+                }).filter(Boolean);
+                clearHoverState(map);
+                setHoveredCity(null);
+                setHoveredEvent(null);
+                setHoveredConnection(null);
+                setHoveredCluster({
+                  clusterId,
+                  count: pointCount,
+                  screenX: point.x,
+                  screenY: point.y,
+                  events: clusterEvents,
+                });
+              });
+              map.getCanvas().style.cursor = 'pointer';
+              return;
+            }
+          }
+        }
+
+        // 3. Check Single Event Markers
+        const eventLayers = ['mira-event-points', 'mira-event-labels'].filter((id) => map.getLayer(id));
+        if (eventLayers.length > 0) {
+          const eventFeatures = map.queryRenderedFeatures(bbox, { layers: eventLayers });
+          if (eventFeatures.length > 0) {
+            const feat = eventFeatures[0];
+            const eventId = String(feat.properties?.eventId || feat.id || '');
+            const record = eventLookupRef.current.get(eventId) ||
+              (events || []).find((e) => String(e.id) === eventId) ||
+              (allEvents || []).find((e) => String(e.id) === eventId);
+            if (record) {
+              clearHoverState(map);
+              setHoveredCity(null);
+              setHoveredCluster(null);
+              setHoveredConnection(null);
+              const media = getEventMedia(record);
+              const relatedIds = record.relatedEvents || [];
+              const relatedDetails = relatedIds.map((relId) => {
+                const relEv = eventLookupRef.current.get(String(relId)) || (allEvents || []).find((e) => String(e.id) === String(relId));
+                if (!relEv) return null;
+                const narrative = getHistoricalConnectionNarrative(record, relEv);
+                return {
+                  id: relEv.id,
+                  title: relEv.title,
+                  year: relEv.year,
+                  relationType: narrative.relationType,
+                  narrative: narrative.narrative,
+                };
+              }).filter(Boolean);
+
+              const imageUrl = record.imageUrl || record.image || media?.imageUrl || feat.properties?.imageUrl || null;
+              const imageCaption = record.imageCaption || media?.imageCaption || feat.properties?.imageCaption || record.title || '';
+
+              setHoveredEvent({
+                ...record,
+                screenX: point.x,
+                screenY: point.y,
+                imageUrl,
+                imageCaption,
+                hasImage: Boolean(imageUrl),
+                relatedDetails,
+              });
+              map.getCanvas().style.cursor = 'pointer';
+              return;
+            }
+          }
+        }
+
+        // 4. Check Connection Lines
+        const connLayers = ['mira-event-connections-hit', 'mira-event-connections-glow'].filter((id) => map.getLayer(id));
+        if (connLayers.length > 0) {
+          const connFeatures = map.queryRenderedFeatures(bbox, { layers: connLayers });
+          if (connFeatures.length > 0) {
+            const props = connFeatures[0].properties || {};
+            clearHoverState(map);
+            setHoveredCity(null);
+            setHoveredCluster(null);
+            setHoveredEvent(null);
+            setHoveredConnection({
+              connectionId: props.connectionId,
+              sourceId: props.sourceId,
+              targetId: props.targetId,
+              sourceTitle: props.sourceTitle,
+              targetTitle: props.targetTitle,
+              sourceYear: props.sourceYear,
+              targetYear: props.targetYear,
+              narrative: props.narrative,
+              relationType: props.relationType,
+              yearsSpan: props.yearsSpan,
+              screenX: point.x,
+              screenY: point.y,
+            });
+            map.getCanvas().style.cursor = 'pointer';
+            return;
+          }
+        }
+
+        // Clear marker/connection hovers if cursor moved to empty area
+        if (hoveredCity) setHoveredCity(null);
+        if (hoveredEventRef.current) setHoveredEvent(null);
+        if (hoveredCluster) setHoveredCluster(null);
+        if (hoveredConnection) setHoveredConnection(null);
+
+        // 5. Check Polities
+        if (selectedPolity) {
+          map.getCanvas().style.cursor = '';
+          return;
+        }
+
+        if (map.getLayer('mira-political-fill')) {
+          const polityFeatures = map.queryRenderedFeatures(point, { layers: ['mira-political-fill'] });
+          if (polityFeatures.length > 0) {
+            const chosenFeature = polityFeatures.find((f) => {
+              const n = String(f.properties?.Name || '');
+              return !n.startsWith('(') && !n.endsWith(')');
+            }) || polityFeatures[0];
+            if (chosenFeature) {
+              const properties = chosenFeature.properties || {};
+              const group = String(properties.__miraPolityKey || properties.SeshatID || properties.Name || 'unknown');
+              if (hoveredGroupRef.current !== group) {
+                clearPreviousHover();
+                const ids = activeFeatureIdsRef.current.get(group) || [chosenFeature.id];
+                ids.forEach((id) => {
+                  try { map.setFeatureState({ source: 'mira-political-units', id }, { hover: true }); } catch (error) { /* style reload */ }
+                });
+                hoveredIdsRef.current = ids;
+                hoveredGroupRef.current = group;
+              }
+              const moveCoords = event.lngLat ? [event.lngLat.lng, event.lngLat.lat] : null;
+              setHoveredPolity({
+                group,
+                name: historicalName(properties.Name, moveCoords),
+                interval: dateRangeLabel(properties),
+                source: properties.Wikipedia ? 'Cliopatria · ссылка на Википедию' : 'Cliopatria',
+              });
+              setHoverPosition({ x: point.x, y: point.y });
+              map.getCanvas().style.cursor = 'pointer';
+              return;
+            }
+          }
+        }
+
+        clearHoverState(map);
+        map.getCanvas().style.cursor = '';
+      };
+
+      const handleGlobalMouseOut = () => {
+        clearHoverState(map);
+        setHoveredCity(null);
+        setHoveredEvent(null);
+        setHoveredCluster(null);
+        setHoveredConnection(null);
+        map.getCanvas().style.cursor = '';
+      };
+
+      map.on('mousemove', handleGlobalMouseMove);
+      map.on('mouseout', handleGlobalMouseOut);
+      if (map.getLayer('mira-city-points')) map.on('click', 'mira-city-points', handleCityClick);
+      if (map.getLayer('mira-city-labels')) map.on('click', 'mira-city-labels', handleCityClick);
+      if (map.getLayer('mira-event-points')) map.on('click', 'mira-event-points', handleEventClick);
+      if (map.getLayer('mira-event-labels')) map.on('click', 'mira-event-labels', handleEventClick);
+      if (map.getLayer('mira-event-clusters')) map.on('click', 'mira-event-clusters', handleClusterClick);
+      if (map.getLayer('mira-event-cluster-count')) map.on('click', 'mira-event-cluster-count', handleClusterClick);
+      if (map.getLayer('mira-event-connections-hit')) map.on('click', 'mira-event-connections-hit', handleConnectionClick);
+      if (map.getLayer('mira-political-fill')) map.on('click', 'mira-political-fill', handlePolityClick);
+      map.on('click', handleBackgroundClick);
+
+      layerEventCleanupRef.current = () => {
+        map.off('mousemove', handleGlobalMouseMove);
+        map.off('mouseout', handleGlobalMouseOut);
+        if (map.getLayer('mira-city-points')) map.off('click', 'mira-city-points', handleCityClick);
+        if (map.getLayer('mira-city-labels')) map.off('click', 'mira-city-labels', handleCityClick);
+        if (map.getLayer('mira-event-points')) map.off('click', 'mira-event-points', handleEventClick);
+        if (map.getLayer('mira-event-labels')) map.off('click', 'mira-event-labels', handleEventClick);
+        if (map.getLayer('mira-event-clusters')) map.off('click', 'mira-event-clusters', handleClusterClick);
+        if (map.getLayer('mira-event-cluster-count')) map.off('click', 'mira-event-cluster-count', handleClusterClick);
+        if (map.getLayer('mira-event-connections-hit')) map.off('click', 'mira-event-connections-hit', handleConnectionClick);
+        if (map.getLayer('mira-political-fill')) map.off('click', 'mira-political-fill', handlePolityClick);
+        map.off('click', handleBackgroundClick);
+      };
+    };
+
+    const handleStyleLoad = () => {
+      if (disposed) return;
+      try {
+        if (typeof map.setProjection === 'function') map.setProjection({ type: 'globe' });
+        if (typeof map.setFog === 'function' && baseStyleRef.current === 'dark') {
+          map.setFog({
+            color: '#091018',
+            'high-color': '#15202d',
+            'space-color': '#02050a',
+            'horizon-blend': 0.035,
+            'star-intensity': 0.22,
+          });
+        }
+        if (baseStyleRef.current === 'dark') applyDarkMapPalette(map);
+        else applyHistoricalMapPalette(map);
+        installPrototypeLayers(map);
+        attachLayerHandlers();
+        if (baseStyleRef.current === 'ohm') {
+          addHistoricalBasemapDateFilter(map, selectedYearRef.current, baseOHMFiltersRef.current);
+          modernVisibilityRef.current = null;
+        } else {
+          setModernContextVisibility(map, selectedYearRef.current, modernStylePropertiesRef.current);
+          modernVisibilityRef.current = Number(selectedYearRef.current) >= 1750;
+        }
+        setMapError('');
+        setMapReady(true);
+        setStyleRevision((value) => value + 1);
+        updateViewport();
+      } catch (error) {
+        setMapError(error.message || 'Не удалось подготовить картографические слои');
+      }
+    };
+    const handleMapError = (event) => {
+      if (!map.isStyleLoaded()) setMapError(event.error?.message || 'Не удалось загрузить стиль карты');
+    };
+
+    map.on('style.load', handleStyleLoad);
+    map.on('error', handleMapError);
+    map.on('moveend', updateViewport);
+    map.on('zoomend', updateViewport);
+
+    return () => {
+      disposed = true;
+      if (layerEventCleanupRef.current) layerEventCleanupRef.current();
+      map.off('style.load', handleStyleLoad);
+      map.off('error', handleMapError);
+      map.off('moveend', updateViewport);
+      map.off('zoomend', updateViewport);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loadedShard || !mapReady) return;
+    const map = mapRef.current;
+    const source = map?.getSource('mira-political-units');
+    if (!source) return;
+    clearFeatureStates(map, hoveredIdsRef.current, 'hover');
+    hoveredIdsRef.current = [];
+    setHoveredPolity(null);
+    activeFeatureIdsRef.current = preparedPolities.featureIdsByPolity;
+    source.setData(preparedPolities.data);
+  }, [loadedShard, mapReady, preparedPolities, styleRevision]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    if (baseStyle === 'ohm') addHistoricalBasemapDateFilter(map, selectedYear, baseOHMFiltersRef.current);
+    else {
+      const nextModernVisibility = Number(selectedYear) >= 1750;
+      if (modernVisibilityRef.current !== nextModernVisibility) {
+        setModernContextVisibility(map, selectedYear, modernStylePropertiesRef.current);
+        modernVisibilityRef.current = nextModernVisibility;
+      }
+    }
+  }, [baseStyle, mapReady, selectedYear, styleRevision]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    const source = map?.getSource('mira-events');
+    if (!source) return;
+    const prepared = eventFeatureCollection(events);
+    eventLookupRef.current = prepared.eventLookup;
+    source.setData(prepared.data);
+  }, [events, mapReady, styleRevision]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    const source = map?.getSource('mira-event-connections');
+    if (!source) return;
+    const activeId = hoveredEvent?.id || selectedMapEvent?.id || null;
+    const connGeoJson = buildEventConnectionsGeoJson(events, allEvents, activeId);
+    source.setData(connGeoJson);
+  }, [allEvents, events, hoveredEvent?.id, mapReady, selectedMapEvent?.id, styleRevision]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    const source = map?.getSource('mira-cities');
+    if (!source) return;
+    const citiesGeoJson = getCitiesFeatureCollection(selectedYear);
+    source.setData(citiesGeoJson);
+  }, [mapReady, selectedYear, styleRevision]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const archiveContextActive = isArchiveCityFocus && archiveDateMatches;
+    if (!archiveContextActive) {
+      if (archiveStyleAutoAppliedRef.current && !manualBasemapOverrideRef.current && baseStyle === 'ohm') {
+        baseStyleRef.current = 'dark';
+        setBaseStyle('dark');
+        setMapReady(false);
+        setMapError('');
+        setMapStylePreservingView(map, OPENFREEMAP_DARK_STYLE);
+      }
+      archiveStyleAutoAppliedRef.current = false;
+      manualBasemapOverrideRef.current = false;
+      return;
+    }
+    if (manualBasemapOverrideRef.current) return;
+    if (baseStyle === 'ohm') {
+      archiveStyleAutoAppliedRef.current = true;
+      return;
+    }
+    archiveStyleAutoAppliedRef.current = true;
+    baseStyleRef.current = 'ohm';
+    setBaseStyle('ohm');
+    setMapReady(false);
+    setMapError('');
+    setMapStylePreservingView(map, OPENHISTORICALMAP_STYLE);
+  }, [archiveDateMatches, baseStyle, isArchiveCityFocus, mapReady]);
+
+  useEffect(() => {
+    const pending = pendingCameraActionRef.current;
+    if (!mapReady || !pending) return;
+    window.requestAnimationFrame(() => {
+      if (pendingCameraActionRef.current !== pending || cameraCommandIdRef.current !== pending.commandId) return;
+      pendingCameraActionRef.current = null;
+      if (mapRef.current) pending.run();
+    });
+  }, [mapReady, styleRevision]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    ['mira-political-fill', 'mira-political-outline'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', boundariesVisible ? 'visible' : 'none');
+    });
+    ['mira-event-points', 'mira-event-labels'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', eventsVisible ? 'visible' : 'none');
+    });
+    if (map.getLayer('mira-event-photo-beacons')) {
+      const photosVisible = eventsVisible && (mapLayers?.photos !== false);
+      map.setLayoutProperty('mira-event-photo-beacons', 'visibility', photosVisible ? 'visible' : 'none');
+    }
+    const connectionsVisible = eventsVisible && (mapLayers?.connections !== false);
+    ['mira-event-connections-glow', 'mira-event-connections-core', 'mira-event-connections-hit'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', connectionsVisible ? 'visible' : 'none');
+    });
+    const isCitiesVisible = mapLayers ? (mapLayers.cities !== false && citiesVisible) : citiesVisible;
+    ['mira-city-points', 'mira-city-labels'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', isCitiesVisible ? 'visible' : 'none');
+    });
+  }, [boundariesVisible, citiesVisible, eventsVisible, mapLayers?.cities, mapLayers?.connections, mapLayers?.photos, mapReady, styleRevision]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || baseStyle !== 'dark' || !map || typeof map.setFog !== 'function' || !mapLayers) return;
+    const atmosphereEnabled = mapLayers.atmosphere === true;
+    const starsEnabled = mapLayers.stars !== false;
+    map.setFog(atmosphereEnabled || starsEnabled ? {
+      range: [0.5, 8],
+      color: atmosphereEnabled ? 'rgb(188, 214, 234)' : 'rgb(40, 55, 68)',
+      'high-color': atmosphereEnabled ? 'rgb(36, 92, 154)' : 'rgb(29, 46, 60)',
+      'space-color': 'rgb(6, 11, 18)',
+      'horizon-blend': atmosphereEnabled ? 0.08 : 0.015,
+      'star-intensity': starsEnabled ? 0.22 : 0,
+    } : null);
+  }, [baseStyle, mapLayers?.atmosphere, mapLayers?.stars, mapReady, styleRevision]);
+
+  const handleBasemapToggle = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const next = baseStyleRef.current === 'dark' ? 'ohm' : 'dark';
+    manualBasemapOverrideRef.current = true;
+    baseStyleRef.current = next;
+    setBaseStyle(next);
+    setMapReady(false);
+    setMapError('');
+    setMapStylePreservingView(map, next === 'dark' ? OPENFREEMAP_DARK_STYLE : OPENHISTORICALMAP_STYLE);
+  };
+
+  const focusRome = useCallback(() => {
+    onYearChange(-30);
+    setSelectedMapEvent(null);
+    setArchiveOpen(false);
+    archiveStyleAutoAppliedRef.current = false;
+    manualBasemapOverrideRef.current = false;
+    const commandId = cameraCommandIdRef.current + 1;
+    cameraCommandIdRef.current = commandId;
+    const map = mapRef.current;
+    if (!map) return;
+    const focusCamera = () => animateCamera(map, { center: ROME_CENTER, zoom: 11.2, pitch: 18, bearing: 0, duration: 1700, curve: 1.5, speed: 1.06 });
+    if (baseStyleRef.current !== 'ohm') {
+      pendingCameraActionRef.current = { commandId, run: focusCamera };
+      baseStyleRef.current = 'ohm';
+      setBaseStyle('ohm');
+      setMapReady(false);
+      setMapError('');
+      setMapStylePreservingView(map, OPENHISTORICALMAP_STYLE);
+      return;
+    }
+    pendingCameraActionRef.current = null;
+    focusCamera();
+  }, [onYearChange]);
+
+  useEffect(() => {
+    if (romeFocusRequest <= lastRomeFocusRequestRef.current || !mapReady) return;
+    lastRomeFocusRequestRef.current = romeFocusRequest;
+    focusRome();
+  }, [focusRome, mapReady, romeFocusRequest]);
+
+  const focusWorld = useCallback(() => {
+    cameraCommandIdRef.current += 1;
+    pendingCameraActionRef.current = null;
+    animateCamera(mapRef.current, { center: [21, 34], zoom: 1.7, pitch: 0, bearing: 0, duration: 1150, curve: 1.35, speed: 1.08 });
+  }, []);
+
+  useEffect(() => {
+    if (worldFocusRequest <= lastWorldFocusRequestRef.current || !mapReady) return;
+    lastWorldFocusRequestRef.current = worldFocusRequest;
+    focusWorld();
+  }, [focusWorld, mapReady, worldFocusRequest]);
+
+  const focusedLocation = useAtlasStore((state) => state.focusedLocation);
+  const setFocusedLocation = useAtlasStore((state) => state.setFocusedLocation);
+  useEffect(() => {
+    if (!focusedLocation) return;
+    const target = focusedLocation;
+    setFocusedLocation(null);
+
+    const { center, zoom = 6.5, year } = target;
+    if (Number.isFinite(year) && year !== selectedYearRef.current) {
+      onYearChange(year);
+    }
+    if (!center || !Array.isArray(center)) return;
+
+    cameraCommandIdRef.current += 1;
+    const commandId = cameraCommandIdRef.current;
+    const fly = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      animateCamera(map, {
+        center,
+        zoom,
+        duration: 1350,
+        curve: 1.4,
+      });
+    };
+
+    if (!mapReady || !mapRef.current) {
+      pendingCameraActionRef.current = { commandId, run: fly };
+      return;
+    }
+
+    pendingCameraActionRef.current = null;
+    fly();
+  }, [focusedLocation, mapReady, onYearChange, setFocusedLocation]);
+
+  const flyToRome = () => focusRome();
+
+  const returnToAtlas = () => {
+    if (onReturn) onReturn();
+    else window.location.assign('/');
+  };
+
+  const currentYearLabel = formatHistoricalYear(selectedYear);
+  const currentBasemapLabel = baseStyle === 'dark' ? 'OpenFreeMap · современная подложка' : 'OpenHistoricalMap · датированные тайлы';
+  const boundaryMessage = boundaryError
+    ? boundaryError
+    : boundaryLoading
+      ? `Загружаются исходные полигоны для ${currentYearLabel}…`
+      : preparedPolities.data.features.length
+        ? `${preparedPolities.data.features.length} датированных геометрий · Cliopatria`
+        : `Нет покрытия Cliopatria для ${currentYearLabel}`;
+
+  useEffect(() => {
+    if (typeof onBoundaryCoverage === 'function') onBoundaryCoverage(boundaryMessage);
+  }, [boundaryMessage, onBoundaryCoverage]);
+
+  return (
+    <main className={`maplibre-prototype${embedded ? ' maplibre-prototype--embedded' : ''}`} aria-label="Интерактивный исторический атлас MIRA">
+      <div ref={mapElementRef} className="maplibre-prototype__map" aria-label="Интерактивная историческая карта мира" />
+
+      <header className="maplibre-prototype__topbar">
+        <div className="maplibre-prototype__brand">
+          <span className="maplibre-prototype__eyebrow">MIRA · КАРТОГРАФИЧЕСКИЙ ПРОТОТИП</span>
+          <strong>История на карте</strong>
+          <small>{currentYearLabel}</small>
+        </div>
+        <div className="maplibre-prototype__actions">
+          <button
+            type="button"
+            className={`maplibre-prototype__button${timelineOpen ? ' maplibre-prototype__button--gold' : ' maplibre-prototype__button--quiet'}`}
+            onClick={() => setTimelineOpen((v) => !v)}
+            title="Открыть или свернуть выдвижную шкалу времени"
+          >
+            <Clock3 size={15} /> Шкала времени
+          </button>
+          <button type="button" className="maplibre-prototype__button maplibre-prototype__button--gold" onClick={() => { setTutorEvent(null); setIsTutorOpen(true); }} title="Открыть интерактивного ИИ-педагога для подготовки к урокам и экзаменам">
+            <BrainCircuit size={15} /> ИИ-педагог
+          </button>
+          <button type="button" className="maplibre-prototype__button maplibre-prototype__button--quiet" onClick={handleBasemapToggle} title="Сравнить современную подложку с OpenHistoricalMap">
+            <Layers3 size={15} /> {baseStyle === 'dark' ? 'Тест: исторические тайлы' : 'Вернуть тёмную подложку'}
+          </button>
+          <button type="button" className="maplibre-prototype__button maplibre-prototype__button--gold" onClick={flyToRome}>
+            <MapPinned size={15} /> Рим · 30 до н. э.
+          </button>
+          <button type="button" className="maplibre-prototype__button maplibre-prototype__button--quiet" onClick={returnToAtlas}>
+            <ArrowLeft size={15} /> Прежний глобус
+          </button>
+        </div>
+      </header>
+
+      <section className="maplibre-prototype__layer-panel" aria-label="Картографические слои">
+        <p className="maplibre-prototype__panel-title">СЛОИ И ДАННЫЕ</p>
+        <button
+          type="button"
+          className="maplibre-prototype__layer-toggle maplibre-prototype__layer-toggle--ai"
+          onClick={() => { setTutorEvent(null); setIsTutorOpen(true); }}
+          title="Открыть интерактивного ИИ-педагога MIRA (ЕГЭ/ОГЭ/Уроки)"
+        >
+          <span className="maplibre-prototype__ai-swatch"><BrainCircuit size={13} /></span> ИИ-педагог <small>AI</small>
+        </button>
+        <button type="button" className={`maplibre-prototype__layer-toggle${boundariesVisible ? ' is-active' : ''}`} onClick={() => setBoundariesVisible((value) => !value)} aria-pressed={boundariesVisible}>
+          <span className="maplibre-prototype__layer-swatch" /> Исторические территории <small>{boundaryLoading ? '…' : preparedPolities.data.features.length}</small>
+        </button>
+        <button type="button" className={`maplibre-prototype__layer-toggle${eventsVisible ? ' is-active' : ''}`} onClick={() => setEventsVisible((value) => !value)} aria-pressed={eventsVisible}>
+          <span className="maplibre-prototype__event-swatch" /> События <small>{events.length}</small>
+        </button>
+        <button type="button" className={`maplibre-prototype__layer-toggle${citiesVisible ? ' is-active' : ''}`} onClick={() => setCitiesVisible((value) => !value)} aria-pressed={citiesVisible}>
+          <span className="maplibre-prototype__city-swatch" /> Исторические города <small>33+</small>
+        </button>
+        <div className="maplibre-prototype__coverage" role="status">{boundaryMessage}</div>
+        <div className="maplibre-prototype__basemap-note">{currentBasemapLabel}</div>
+        {baseStyle === 'ohm' && <div className="maplibre-prototype__coverage">BCE фильтр проверяется отдельно; при отсутствии датированных свойств слой не считается точным.</div>}
+      </section>
+
+      <div className="maplibre-prototype__legend" aria-label="Легенда карты">
+        <p className="maplibre-prototype__legend-title">Обозначения на карте</p>
+        <div className="maplibre-prototype__legend-items">
+          <div className="maplibre-prototype__legend-row">
+            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--city" />
+            <span>Исторический город (досье и фото)</span>
+          </div>
+          <div className="maplibre-prototype__legend-row">
+            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--glacier" />
+            <span>Ледник / шельфовый лёд</span>
+          </div>
+          <div className="maplibre-prototype__legend-row">
+            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--gap" />
+            <span>Зона без датированного контура</span>
+          </div>
+        </div>
+        <p className="maplibre-prototype__legend-quote">
+          «Нет контура в выбранном наборе — это не значит, что здесь не жили люди».
+        </p>
+        <p className="maplibre-prototype__legend-disclaimer">
+          Базовая подложка — современный географический ориентир, не реконструкция древности. Исторические границы показаны цветными полигонами Cliopatria.
+        </p>
+      </div>
+
+      <button type="button" className="maplibre-prototype__rome-shortcut" onClick={flyToRome}>
+        <RotateCcw size={14} /> Проверить Рим · 30 до н. э.
+      </button>
+
+      {!mapReady && (
+        <div className="maplibre-prototype__loading" role="status">
+          <span className="maplibre-prototype__loader" />
+          <strong>{mapError ? 'Карта не загрузилась' : 'Подключаем карту Земли'}</strong>
+          <small>{mapError || 'Векторные тайлы загружаются независимо от исторических данных.'}</small>
+          {mapError && <a href="https://www.openhistoricalmap.org/" target="_blank" rel="noreferrer">Открыть OpenHistoricalMap</a>}
+        </div>
+      )}
+
+      {showSourceNote && mapReady && (
+        <div className="maplibre-prototype__source-note">
+          <span>{baseStyle === 'dark' ? 'Подложка современная' : 'Подложка OpenHistoricalMap'}</span>
+          <span>Цветные заливки — датированные политические территории Cliopatria, не юридические границы.</span>
+          <button type="button" onClick={() => setShowSourceNote(false)} aria-label="Скрыть пояснение"><X size={12} /></button>
+        </div>
+      )}
+
+      {hoveredPolity && !selectedPolity && (
+        <div className="maplibre-prototype__hover-label" style={{ left: hoverPosition.x + 16, top: hoverPosition.y + 16 }} role="status">
+          <span className="maplibre-prototype__hover-kicker">ИСТОРИЧЕСКАЯ ТЕРРИТОРИЯ</span>
+          <strong>{hoveredPolity.name}</strong>
+          <span>{hoveredPolity.interval}</span>
+          <small>{hoveredPolity.source}</small>
+        </div>
+      )}
+
+      {hoveredEvent && (!selectedMapEvent || selectedMapEvent.id !== hoveredEvent.id) && (
+        <div
+          className="maplibre-prototype__event-hover-card"
+          style={{
+            left: Math.min(Math.max(16, (hoveredEvent.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
+            top: Math.min(Math.max(64, (hoveredEvent.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 360),
+          }}
+          role="status"
+        >
+          {hoveredEvent.imageUrl && !brokenHoverImages.has(hoveredEvent.imageUrl) ? (
+            <div className="maplibre-prototype__event-hover-photo-wrap">
+              <img
+                src={hoveredEvent.imageUrl}
+                alt={hoveredEvent.imageCaption || hoveredEvent.title}
+                className="maplibre-prototype__event-hover-photo"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  setBrokenHoverImages((prev) => new Set(prev).add(hoveredEvent.imageUrl));
+                }}
+              />
+              <span className="maplibre-prototype__event-hover-tag">📷 АРТЕФАКТ · {formatHistoricalYear(hoveredEvent.year)}</span>
+            </div>
+          ) : (
+            <span className="maplibre-prototype__hover-kicker">СОБЫТИЕ · {formatHistoricalYear(hoveredEvent.year)}</span>
+          )}
+          <strong>{hoveredEvent.title}</strong>
+          <p className="maplibre-prototype__event-hover-desc">
+            {hoveredEvent.shortDescription || hoveredEvent.description || hoveredEvent.fullText}
+          </p>
+          <small className="maplibre-prototype__event-hover-loc">
+            📍 {hoveredEvent.locationName || 'Историческое местоположение'}
+          </small>
+          {hoveredEvent.relatedDetails?.length > 0 && (
+            <div className="maplibre-prototype__event-hover-connections">
+              <span className="maplibre-prototype__event-hover-conn-title">
+                🔗 Связи ({hoveredEvent.relatedDetails.length}):
+              </span>
+              <div className="maplibre-prototype__event-hover-conn-list">
+                {hoveredEvent.relatedDetails.slice(0, 2).map((rel) => (
+                  <div key={rel.id} className="maplibre-prototype__event-hover-conn-item">
+                    <strong>{rel.title} ({formatHistoricalYear(rel.year)})</strong>
+                    <span>{rel.relationType}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <span className="maplibre-prototype__event-hover-hint">Нажмите на маркер для статьи</span>
+        </div>
+      )}
+
+      {hoveredCluster && (
+        <div
+          className="maplibre-prototype__cluster-hover-card"
+          style={{
+            left: Math.min(Math.max(16, (hoveredCluster.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
+            top: Math.min(Math.max(64, (hoveredCluster.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 340),
+          }}
+          role="status"
+        >
+          <div className="maplibre-prototype__cluster-hover-header">
+            <span className="maplibre-prototype__cluster-hover-badge">
+              <span className="maplibre-prototype__cluster-hover-dot" />
+              <span>ГРУППА СОБЫТИЙ · {hoveredCluster.count}</span>
+            </span>
+            <span className="maplibre-prototype__cluster-hover-zoom-hint">🔍 Увеличить</span>
+          </div>
+          <strong className="maplibre-prototype__cluster-hover-title">
+            В этой локации {hoveredCluster.count} исторических событий:
+          </strong>
+          <div className="maplibre-prototype__cluster-hover-list">
+            {(hoveredCluster.events || []).slice(0, 4).map((ev, idx) => (
+              <div key={ev.id || idx} className="maplibre-prototype__cluster-hover-item">
+                <span className="maplibre-prototype__cluster-hover-year">
+                  {formatHistoricalYear(ev.year)}
+                </span>
+                <span className="maplibre-prototype__cluster-hover-name">
+                  {ev.title}
+                </span>
+              </div>
+            ))}
+            {hoveredCluster.count > 4 && (
+              <div className="maplibre-prototype__cluster-hover-more">
+                …и ещё {hoveredCluster.count - Math.min(hoveredCluster.events?.length || 0, 4)} в этой области
+              </div>
+            )}
+          </div>
+          <span className="maplibre-prototype__cluster-hover-footer">
+            Нажмите на кластер, чтобы приблизить и раскрыть маркеры
+          </span>
+        </div>
+      )}
+
+      {hoveredCity && (
+        <div
+          className="maplibre-prototype__city-hover-card"
+          style={{
+            left: Math.min(Math.max(16, (hoveredCity.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
+            top: Math.min(Math.max(64, (hoveredCity.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 360),
+          }}
+          role="status"
+        >
+          {hoveredCity.archivalImages?.[0] && !brokenHoverImages.has(hoveredCity.archivalImages[0].url) ? (
+            <div className="maplibre-prototype__city-hover-photo-wrap">
+              <img
+                src={hoveredCity.archivalImages[0].url}
+                alt={hoveredCity.archivalImages[0].caption || hoveredCity.name}
+                className="maplibre-prototype__city-hover-photo"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  setBrokenHoverImages((prev) => new Set(prev).add(hoveredCity.archivalImages[0].url));
+                }}
+              />
+              <span className="maplibre-prototype__city-hover-tag">
+                🏛️ {hoveredCity.eraTag || 'ИСТОРИЧЕСКИЙ ГОРОД'}
+              </span>
+            </div>
+          ) : (
+            <span className="maplibre-prototype__hover-kicker">
+              🏛️ ИСТОРИЧЕСКИЙ ГОРОД · {hoveredCity.eraTag || 'АНТИЧНОСТЬ'}
+            </span>
+          )}
+          <div className="maplibre-prototype__city-hover-name-row">
+            <strong>{hoveredCity.name}</strong>
+            {hoveredCity.latinName && hoveredCity.latinName !== hoveredCity.name && (
+              <small className="maplibre-prototype__city-hover-latin">({hoveredCity.latinName})</small>
+            )}
+          </div>
+          <p className="maplibre-prototype__city-hover-desc">
+            {hoveredCity.shortDesc}
+          </p>
+          <div className="maplibre-prototype__city-hover-meta">
+            <span>📍 {hoveredCity.country}</span>
+            {Number.isFinite(hoveredCity.foundingYear) && (
+              <span>⏳ Осн. {formatHistoricalYear(hoveredCity.foundingYear)}</span>
+            )}
+          </div>
+          <span className="maplibre-prototype__city-hover-hint">
+            Нажмите для досье города, этимологии и фото →
+          </span>
+        </div>
+      )}
+
+      {(hoveredConnection || selectedConnection) && !selectedMapEvent && (() => {
+        const conn = selectedConnection || hoveredConnection;
+        const isSelected = Boolean(selectedConnection);
+        return (
+          <div
+            className={`maplibre-prototype__connection-card${isSelected ? ' is-selected' : ''}`}
+            style={!isSelected && hoveredConnection ? {
+              left: Math.min(Math.max(16, (hoveredConnection.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 340),
+              top: Math.min(Math.max(64, (hoveredConnection.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 280),
+            } : undefined}
+            role="dialog"
+            aria-label="Историческая связь событий"
+          >
+            <div className="maplibre-prototype__connection-header">
+              <span className="maplibre-prototype__connection-badge">
+                🔗 {conn.relationType || 'ИСТОРИЧЕСКАЯ СВЯЗЬ'}
+              </span>
+              {conn.yearsSpan != null && (
+                <span className="maplibre-prototype__connection-span">
+                  {conn.yearsSpan === 0 ? 'Синхронно' : `Интервал: ${conn.yearsSpan} лет`}
+                </span>
+              )}
+              {isSelected && (
+                <button
+                  type="button"
+                  className="maplibre-prototype__connection-close"
+                  onClick={() => setSelectedConnection(null)}
+                  aria-label="Закрыть"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="maplibre-prototype__connection-events">
+              <div className="maplibre-prototype__connection-event-pill">
+                <span className="maplibre-prototype__connection-event-year">{formatHistoricalYear(conn.sourceYear)}</span>
+                <strong>{conn.sourceTitle}</strong>
+              </div>
+              <div className="maplibre-prototype__connection-arrow">➔</div>
+              <div className="maplibre-prototype__connection-event-pill">
+                <span className="maplibre-prototype__connection-event-year">{formatHistoricalYear(conn.targetYear)}</span>
+                <strong>{conn.targetTitle}</strong>
+              </div>
+            </div>
+
+            <div className="maplibre-prototype__connection-body">
+              <strong className="maplibre-prototype__connection-prompt">В чём связь:</strong>
+              <p className="maplibre-prototype__connection-text">{conn.narrative}</p>
+            </div>
+
+            {isSelected && (
+              <div className="maplibre-prototype__connection-actions">
+                <button
+                  type="button"
+                  className="maplibre-prototype__connection-btn"
+                  onClick={() => {
+                    const ev = (allEvents || []).find((e) => String(e.id) === String(conn.sourceId));
+                    if (ev) {
+                      setSelectedMapEvent(ev);
+                      onSelectEventRef.current?.(ev);
+                    }
+                  }}
+                >
+                  К первому событию
+                </button>
+                <button
+                  type="button"
+                  className="maplibre-prototype__connection-btn"
+                  onClick={() => {
+                    const ev = (allEvents || []).find((e) => String(e.id) === String(conn.targetId));
+                    if (ev) {
+                      setSelectedMapEvent(ev);
+                      onSelectEventRef.current?.(ev);
+                    }
+                  }}
+                >
+                  Ко второму событию
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {!embedded && selectedPolity && (
+        <PolityDetailsSheet
+          polity={selectedPolity}
+          onClose={() => clearSelectedState()}
+          events={allEvents}
+          onSelectEvent={(event) => {
+            setSelectedMapEvent(event);
+            onSelectEventRef.current?.(event);
+          }}
+          selectedYear={selectedYear}
+        />
+      )}
+
+      {!embedded && activeRegionalHint && (
+        <RegionalHintCard
+          hint={activeRegionalHint}
+          onClose={() => {
+            setRegionalHint(null);
+            setRegionalHintCoords(null);
+          }}
+          onOpenEvent={(eventId) => {
+            const ev = allEvents.find((e) => e.id === eventId);
+            if (ev) {
+              setSelectedMapEvent(ev);
+              onSelectEventRef.current?.(ev);
+            }
+          }}
+          selectedYear={selectedYear}
+        />
+      )}
+
+      {selectedMapEvent && (() => {
+        const eventMedia = getEventMedia(selectedMapEvent);
+        const hasValidImage = eventMedia?.imageUrl && !brokenHoverImages.has(eventMedia.imageUrl);
+        return (
+          <article className="maplibre-prototype__event-card">
+            <button
+              type="button"
+              className="maplibre-prototype__card-close"
+              onClick={() => setSelectedMapEvent(null)}
+              aria-label="Закрыть карточку события"
+            >
+              <X size={14} />
+            </button>
+            <span className="maplibre-prototype__hover-kicker">
+              СОБЫТИЕ · {formatHistoricalYear(selectedMapEvent.year)}
+            </span>
+            {hasValidImage && (
+              <div className="maplibre-prototype__event-card-media-wrap">
+                <img
+                  src={eventMedia.imageUrl}
+                  alt={eventMedia.imageCaption || selectedMapEvent.title}
+                  className="maplibre-prototype__event-card-media-img"
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    setBrokenHoverImages((prev) => new Set(prev).add(eventMedia.imageUrl));
+                  }}
+                />
+                {eventMedia.imageCaption && (
+                  <span className="maplibre-prototype__event-card-media-caption">
+                    {eventMedia.imageCaption}
+                  </span>
+                )}
+              </div>
+            )}
+            <strong>{selectedMapEvent.title}</strong>
+            <p>{selectedMapEvent.shortDescription || selectedMapEvent.description || selectedMapEvent.fullText}</p>
+            <small>{selectedMapEvent.locationName || 'Местоположение события'}</small>
+
+            {selectedMapEvent.relatedEvents?.length > 0 && (() => {
+              const relatedItems = selectedMapEvent.relatedEvents.map((relId) => {
+                const targetEv = (allEvents || []).find((e) => String(e.id) === String(relId));
+                if (!targetEv) return null;
+                const narrative = getHistoricalConnectionNarrative(selectedMapEvent, targetEv);
+                return { targetEv, narrative };
+              }).filter(Boolean);
+
+              if (!relatedItems.length) return null;
+
+              return (
+                <div className="maplibre-prototype__event-card-relations">
+                  <span className="maplibre-prototype__event-card-relations-title">
+                    🔗 Исторические связи ({relatedItems.length}):
+                  </span>
+                  <div className="maplibre-prototype__event-card-relations-list">
+                    {relatedItems.slice(0, 3).map(({ targetEv, narrative }) => (
+                      <div
+                        key={targetEv.id}
+                        className="maplibre-prototype__event-card-relation-row"
+                        onClick={() => {
+                          setSelectedMapEvent(targetEv);
+                          onSelectEventRef.current?.(targetEv);
+                        }}
+                        title={`Перейти к событию: ${targetEv.title}`}
+                      >
+                        <div className="maplibre-prototype__event-card-relation-top">
+                          <strong>{targetEv.title} ({formatHistoricalYear(targetEv.year)})</strong>
+                          <span className="maplibre-prototype__relation-badge">{narrative.relationType}</span>
+                        </div>
+                        <p className="maplibre-prototype__event-card-relation-desc">{narrative.narrative}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <button
+              type="button"
+              className="maplibre-prototype__event-card-open-btn"
+              onClick={() => onSelectEventRef.current?.(selectedMapEvent)}
+            >
+              Подробнее в энциклопедии →
+            </button>
+            <div className="maplibre-prototype__event-card-ai-actions">
+              <button
+                type="button"
+                className="maplibre-prototype__event-card-ai-btn"
+                onClick={() => setAiVisualizerEvent(selectedMapEvent)}
+                title="Сгенерировать визуализацию исторического момента с помощью нейросети"
+              >
+                <Sparkles size={13} /> Сгенерировать событие (ИИ)
+              </button>
+              <button
+                type="button"
+                className="maplibre-prototype__event-card-tutor-btn"
+                onClick={() => {
+                  setTutorEvent(selectedMapEvent);
+                  setIsTutorOpen(true);
+                }}
+                title="Разобрать это событие с ИИ-педагогом (причинно-следственные связи, ЕГЭ/ОГЭ)"
+              >
+                <BrainCircuit size={13} /> ИИ-педагог
+              </button>
+            </div>
+          </article>
+        );
+      })()}
+
+      {isArchiveCityFocus && (
+        <aside className={`maplibre-prototype__rome-archive${archiveOpen ? ' is-open' : ''}`} aria-label="Архивная карта Рима">
+          {!archiveOpen ? (
+            <>
+              <span className="maplibre-prototype__hover-kicker">ГОРОДСКОЙ АРХИВ · РИМ</span>
+              <strong>Digital Augustan Rome · c. 14 н. э.</strong>
+              <p>{archiveDateMatches
+                ? 'Включает отдельный слой объектов до 33 г. до н. э.; весь план реконструирует город около 14 г. н. э., а не точный срез выбранного года.'
+                : `Сейчас выбрано: ${currentYearLabel}. Архивный план относится примерно к 14 г. н. э. и не подменяет выбранный период.`}</p>
+              <button type="button" className="maplibre-prototype__button maplibre-prototype__button--gold" onClick={() => setArchiveOpen(true)}><BookOpen size={14} /> Открыть архивный план</button>
+              <a href={CITY_ARCHIVE_URL} target="_blank" rel="noreferrer">Перейти к источнику ↗</a>
+            </>
+          ) : (
+            <>
+              <div className="maplibre-prototype__archive-heading">
+                <div><span className="maplibre-prototype__hover-kicker">АРХИВ · РИМ ОКОЛО 14 Г. Н. Э.</span><strong>Digital Augustan Rome</strong></div>
+                <button type="button" onClick={() => setArchiveOpen(false)} aria-label="Закрыть архивный план"><X size={15} /></button>
+              </div>
+              <p>Выбранный год MIRA: {currentYearLabel}. Архивная карта имеет собственный временной срез; для 30 г. до н. э. используйте в ней категорию «Predominantly pre-Augustan structure».</p>
+              <div className="maplibre-prototype__archive-source-note">Оригинальная интерактивная карта открывается отдельно. В ней есть самостоятельный слой построек, существовавших до 33 г. до н. э.; основной план показывает реконструкцию города около 14 г. н. э.</div>
+              <a className="maplibre-prototype__button maplibre-prototype__button--gold maplibre-prototype__archive-open" href={CITY_ARCHIVE_URL} target="_blank" rel="noreferrer">Открыть Digital Augustan Rome ↗</a>
+            </>
+          )}
+        </aside>
+      )}
+
+      <div className="maplibre-prototype__timeline">
+        <Timeline
+          events={allEvents}
+          selectedYear={selectedYear}
+          onYearChange={onYearChange}
+          isOpen={timelineOpen}
+          onToggle={() => setTimelineOpen((value) => !value)}
+          onClose={() => setTimelineOpen(false)}
+        />
+      </div>
+
+      <div className="maplibre-prototype__status">
+        <CalendarClock size={13} /> {currentYearLabel} <span>·</span> {boundaryError ? 'Границы недоступны' : `${preparedPolities.data.features.length} исторических геометрий`}
+      </div>
+
+      <AiEventVisualizerModal
+        event={aiVisualizerEvent}
+        isOpen={Boolean(aiVisualizerEvent)}
+        onClose={() => setAiVisualizerEvent(null)}
+      />
+
+      <AiHistoryTutorModal
+        isOpen={isTutorOpen}
+        onClose={() => {
+          setIsTutorOpen(false);
+          setTutorEvent(null);
+        }}
+        selectedYear={tutorEvent?.year ?? selectedYear}
+        activeEvent={tutorEvent || selectedMapEvent}
+      />
+    </main>
+  );
+};
+
+export default MapLibreAtlasPrototype;

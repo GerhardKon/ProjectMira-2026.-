@@ -1,0 +1,12 @@
+INFO:     Will watch for changes in these directories: ['/Users/aeroad/Desktop/MIRA/ProjectMira-main/backend']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [87669] using StatReload
+Using default MongoDB settings (MONGO_URL/DB_NAME are not set): mongodb://127.0.0.1:27017 / mira_db
+INFO:     Started server process [87688]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [87688]
+INFO:     Stopping reloader process [87669]

@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+*/node_modules/
+/.pnp
+.pnp.js
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+
+# Production builds
+build/
+dist/
+out/
+*/build/
+*/dist/
+
+# System files
+.DS_Store
+**/.DS_Store
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Temporary and agent directories
+.work/
+.manus/
+.cursor/
+.emergent/
+outputs/
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.*
+!.env.example

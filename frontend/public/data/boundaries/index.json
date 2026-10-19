@@ -1,0 +1,914 @@
+{
+  "schemaVersion": 1,
+  "coverageStart": -3400,
+  "coverageEnd": 2024,
+  "source": {
+    "title": "Cliopatria: a geospatial database of world-wide political entities from 3400 BCE to 2024 CE",
+    "authors": [
+      "James S. Bennett et al."
+    ],
+    "version": "v0.1.3",
+    "doi": "10.5281/zenodo.14714684",
+    "recordUrl": "https://doi.org/10.5281/zenodo.14714684",
+    "articleUrl": "https://doi.org/10.1038/s41597-025-04516-9",
+    "repositoryUrl": "https://github.com/Seshat-Global-History-Databank/cliopatria",
+    "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "featureFilter": "POLITY records only (upstream polities_only GeoJSON)",
+    "temporalModel": "Original inclusive FromYear/ToYear intervals are preserved and evaluated for the exact selected year.",
+    "limitations": "An approximate digitization of historical maps with irregular source dates and scale. The source authors do not encode border uncertainty or territorial disputes. It is one scholarly reconstruction, not a definitive legal boundary record."
+  },
+  "windows": [
+    {
+      "id": "bce-3400-3301",
+      "validFrom": -3400,
+      "validTo": -3301,
+      "file": "chunks/bce-3400-3301.geojson.gz",
+      "featureCount": 1,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-3300-3201",
+      "validFrom": -3300,
+      "validTo": -3201,
+      "file": "chunks/bce-3300-3201.geojson.gz",
+      "featureCount": 1,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-3200-3101",
+      "validFrom": -3200,
+      "validTo": -3101,
+      "file": "chunks/bce-3200-3101.geojson.gz",
+      "featureCount": 2,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-3100-3001",
+      "validFrom": -3100,
+      "validTo": -3001,
+      "file": "chunks/bce-3100-3001.geojson.gz",
+      "featureCount": 2,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-3000-2901",
+      "validFrom": -3000,
+      "validTo": -2901,
+      "file": "chunks/bce-3000-2901.geojson.gz",
+      "featureCount": 4,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2900-2801",
+      "validFrom": -2900,
+      "validTo": -2801,
+      "file": "chunks/bce-2900-2801.geojson.gz",
+      "featureCount": 4,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2800-2701",
+      "validFrom": -2800,
+      "validTo": -2701,
+      "file": "chunks/bce-2800-2701.geojson.gz",
+      "featureCount": 4,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2700-2601",
+      "validFrom": -2700,
+      "validTo": -2601,
+      "file": "chunks/bce-2700-2601.geojson.gz",
+      "featureCount": 3,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2600-2501",
+      "validFrom": -2600,
+      "validTo": -2501,
+      "file": "chunks/bce-2600-2501.geojson.gz",
+      "featureCount": 3,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2500-2401",
+      "validFrom": -2500,
+      "validTo": -2401,
+      "file": "chunks/bce-2500-2401.geojson.gz",
+      "featureCount": 3,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2400-2301",
+      "validFrom": -2400,
+      "validTo": -2301,
+      "file": "chunks/bce-2400-2301.geojson.gz",
+      "featureCount": 3,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2300-2201",
+      "validFrom": -2300,
+      "validTo": -2201,
+      "file": "chunks/bce-2300-2201.geojson.gz",
+      "featureCount": 6,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2200-2101",
+      "validFrom": -2200,
+      "validTo": -2101,
+      "file": "chunks/bce-2200-2101.geojson.gz",
+      "featureCount": 5,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2100-2001",
+      "validFrom": -2100,
+      "validTo": -2001,
+      "file": "chunks/bce-2100-2001.geojson.gz",
+      "featureCount": 6,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-2000-1901",
+      "validFrom": -2000,
+      "validTo": -1901,
+      "file": "chunks/bce-2000-1901.geojson.gz",
+      "featureCount": 4,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1900-1801",
+      "validFrom": -1900,
+      "validTo": -1801,
+      "file": "chunks/bce-1900-1801.geojson.gz",
+      "featureCount": 4,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1800-1701",
+      "validFrom": -1800,
+      "validTo": -1701,
+      "file": "chunks/bce-1800-1701.geojson.gz",
+      "featureCount": 13,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1700-1601",
+      "validFrom": -1700,
+      "validTo": -1601,
+      "file": "chunks/bce-1700-1601.geojson.gz",
+      "featureCount": 6,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1600-1501",
+      "validFrom": -1600,
+      "validTo": -1501,
+      "file": "chunks/bce-1600-1501.geojson.gz",
+      "featureCount": 11,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1500-1401",
+      "validFrom": -1500,
+      "validTo": -1401,
+      "file": "chunks/bce-1500-1401.geojson.gz",
+      "featureCount": 11,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1400-1301",
+      "validFrom": -1400,
+      "validTo": -1301,
+      "file": "chunks/bce-1400-1301.geojson.gz",
+      "featureCount": 8,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1300-1201",
+      "validFrom": -1300,
+      "validTo": -1201,
+      "file": "chunks/bce-1300-1201.geojson.gz",
+      "featureCount": 17,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1200-1101",
+      "validFrom": -1200,
+      "validTo": -1101,
+      "file": "chunks/bce-1200-1101.geojson.gz",
+      "featureCount": 13,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1100-1001",
+      "validFrom": -1100,
+      "validTo": -1001,
+      "file": "chunks/bce-1100-1001.geojson.gz",
+      "featureCount": 8,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-1000-0901",
+      "validFrom": -1000,
+      "validTo": -901,
+      "file": "chunks/bce-1000-0901.geojson.gz",
+      "featureCount": 10,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0900-0801",
+      "validFrom": -900,
+      "validTo": -801,
+      "file": "chunks/bce-0900-0801.geojson.gz",
+      "featureCount": 12,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0800-0701",
+      "validFrom": -800,
+      "validTo": -701,
+      "file": "chunks/bce-0800-0701.geojson.gz",
+      "featureCount": 44,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0700-0601",
+      "validFrom": -700,
+      "validTo": -601,
+      "file": "chunks/bce-0700-0601.geojson.gz",
+      "featureCount": 75,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0600-0501",
+      "validFrom": -600,
+      "validTo": -501,
+      "file": "chunks/bce-0600-0501.geojson.gz",
+      "featureCount": 90,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0500-0401",
+      "validFrom": -500,
+      "validTo": -401,
+      "file": "chunks/bce-0500-0401.geojson.gz",
+      "featureCount": 137,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0400-0301",
+      "validFrom": -400,
+      "validTo": -301,
+      "file": "chunks/bce-0400-0301.geojson.gz",
+      "featureCount": 221,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0300-0201",
+      "validFrom": -300,
+      "validTo": -201,
+      "file": "chunks/bce-0300-0201.geojson.gz",
+      "featureCount": 455,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0200-0101",
+      "validFrom": -200,
+      "validTo": -101,
+      "file": "chunks/bce-0200-0101.geojson.gz",
+      "featureCount": 186,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "bce-0100-0001",
+      "validFrom": -100,
+      "validTo": -1,
+      "file": "chunks/bce-0100-0001.geojson.gz",
+      "featureCount": 228,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0001-0050",
+      "validFrom": 1,
+      "validTo": 50,
+      "file": "chunks/ce-0001-0050.geojson.gz",
+      "featureCount": 98,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0051-0100",
+      "validFrom": 51,
+      "validTo": 100,
+      "file": "chunks/ce-0051-0100.geojson.gz",
+      "featureCount": 97,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0101-0150",
+      "validFrom": 101,
+      "validTo": 150,
+      "file": "chunks/ce-0101-0150.geojson.gz",
+      "featureCount": 80,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0151-0200",
+      "validFrom": 151,
+      "validTo": 200,
+      "file": "chunks/ce-0151-0200.geojson.gz",
+      "featureCount": 110,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0201-0250",
+      "validFrom": 201,
+      "validTo": 250,
+      "file": "chunks/ce-0201-0250.geojson.gz",
+      "featureCount": 111,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0251-0300",
+      "validFrom": 251,
+      "validTo": 300,
+      "file": "chunks/ce-0251-0300.geojson.gz",
+      "featureCount": 124,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0301-0350",
+      "validFrom": 301,
+      "validTo": 350,
+      "file": "chunks/ce-0301-0350.geojson.gz",
+      "featureCount": 115,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0351-0400",
+      "validFrom": 351,
+      "validTo": 400,
+      "file": "chunks/ce-0351-0400.geojson.gz",
+      "featureCount": 191,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0401-0450",
+      "validFrom": 401,
+      "validTo": 450,
+      "file": "chunks/ce-0401-0450.geojson.gz",
+      "featureCount": 189,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0451-0500",
+      "validFrom": 451,
+      "validTo": 500,
+      "file": "chunks/ce-0451-0500.geojson.gz",
+      "featureCount": 206,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0501-0550",
+      "validFrom": 501,
+      "validTo": 550,
+      "file": "chunks/ce-0501-0550.geojson.gz",
+      "featureCount": 184,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0551-0600",
+      "validFrom": 551,
+      "validTo": 600,
+      "file": "chunks/ce-0551-0600.geojson.gz",
+      "featureCount": 228,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0601-0650",
+      "validFrom": 601,
+      "validTo": 650,
+      "file": "chunks/ce-0601-0650.geojson.gz",
+      "featureCount": 410,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0651-0700",
+      "validFrom": 651,
+      "validTo": 700,
+      "file": "chunks/ce-0651-0700.geojson.gz",
+      "featureCount": 242,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0701-0750",
+      "validFrom": 701,
+      "validTo": 750,
+      "file": "chunks/ce-0701-0750.geojson.gz",
+      "featureCount": 246,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0751-0800",
+      "validFrom": 751,
+      "validTo": 800,
+      "file": "chunks/ce-0751-0800.geojson.gz",
+      "featureCount": 296,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0801-0850",
+      "validFrom": 801,
+      "validTo": 850,
+      "file": "chunks/ce-0801-0850.geojson.gz",
+      "featureCount": 249,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0851-0900",
+      "validFrom": 851,
+      "validTo": 900,
+      "file": "chunks/ce-0851-0900.geojson.gz",
+      "featureCount": 556,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0901-0950",
+      "validFrom": 901,
+      "validTo": 950,
+      "file": "chunks/ce-0901-0950.geojson.gz",
+      "featureCount": 381,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-0951-1000",
+      "validFrom": 951,
+      "validTo": 1000,
+      "file": "chunks/ce-0951-1000.geojson.gz",
+      "featureCount": 404,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1001-1050",
+      "validFrom": 1001,
+      "validTo": 1050,
+      "file": "chunks/ce-1001-1050.geojson.gz",
+      "featureCount": 517,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1051-1100",
+      "validFrom": 1051,
+      "validTo": 1100,
+      "file": "chunks/ce-1051-1100.geojson.gz",
+      "featureCount": 491,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1101-1150",
+      "validFrom": 1101,
+      "validTo": 1150,
+      "file": "chunks/ce-1101-1150.geojson.gz",
+      "featureCount": 349,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1151-1200",
+      "validFrom": 1151,
+      "validTo": 1200,
+      "file": "chunks/ce-1151-1200.geojson.gz",
+      "featureCount": 422,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1201-1250",
+      "validFrom": 1201,
+      "validTo": 1250,
+      "file": "chunks/ce-1201-1250.geojson.gz",
+      "featureCount": 701,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1251-1300",
+      "validFrom": 1251,
+      "validTo": 1300,
+      "file": "chunks/ce-1251-1300.geojson.gz",
+      "featureCount": 443,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1301-1350",
+      "validFrom": 1301,
+      "validTo": 1350,
+      "file": "chunks/ce-1301-1350.geojson.gz",
+      "featureCount": 539,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1351-1400",
+      "validFrom": 1351,
+      "validTo": 1400,
+      "file": "chunks/ce-1351-1400.geojson.gz",
+      "featureCount": 569,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1401-1450",
+      "validFrom": 1401,
+      "validTo": 1450,
+      "file": "chunks/ce-1401-1450.geojson.gz",
+      "featureCount": 633,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1451-1500",
+      "validFrom": 1451,
+      "validTo": 1500,
+      "file": "chunks/ce-1451-1500.geojson.gz",
+      "featureCount": 603,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1501-1525",
+      "validFrom": 1501,
+      "validTo": 1525,
+      "file": "chunks/ce-1501-1525.geojson.gz",
+      "featureCount": 444,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1526-1550",
+      "validFrom": 1526,
+      "validTo": 1550,
+      "file": "chunks/ce-1526-1550.geojson.gz",
+      "featureCount": 352,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1551-1575",
+      "validFrom": 1551,
+      "validTo": 1575,
+      "file": "chunks/ce-1551-1575.geojson.gz",
+      "featureCount": 370,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1576-1600",
+      "validFrom": 1576,
+      "validTo": 1600,
+      "file": "chunks/ce-1576-1600.geojson.gz",
+      "featureCount": 354,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1601-1625",
+      "validFrom": 1601,
+      "validTo": 1625,
+      "file": "chunks/ce-1601-1625.geojson.gz",
+      "featureCount": 294,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1626-1650",
+      "validFrom": 1626,
+      "validTo": 1650,
+      "file": "chunks/ce-1626-1650.geojson.gz",
+      "featureCount": 441,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1651-1675",
+      "validFrom": 1651,
+      "validTo": 1675,
+      "file": "chunks/ce-1651-1675.geojson.gz",
+      "featureCount": 376,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1676-1700",
+      "validFrom": 1676,
+      "validTo": 1700,
+      "file": "chunks/ce-1676-1700.geojson.gz",
+      "featureCount": 402,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1701-1725",
+      "validFrom": 1701,
+      "validTo": 1725,
+      "file": "chunks/ce-1701-1725.geojson.gz",
+      "featureCount": 394,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1726-1750",
+      "validFrom": 1726,
+      "validTo": 1750,
+      "file": "chunks/ce-1726-1750.geojson.gz",
+      "featureCount": 421,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1751-1775",
+      "validFrom": 1751,
+      "validTo": 1775,
+      "file": "chunks/ce-1751-1775.geojson.gz",
+      "featureCount": 490,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1776-1800",
+      "validFrom": 1776,
+      "validTo": 1800,
+      "file": "chunks/ce-1776-1800.geojson.gz",
+      "featureCount": 635,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1801-1810",
+      "validFrom": 1801,
+      "validTo": 1810,
+      "file": "chunks/ce-1801-1810.geojson.gz",
+      "featureCount": 409,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1811-1820",
+      "validFrom": 1811,
+      "validTo": 1820,
+      "file": "chunks/ce-1811-1820.geojson.gz",
+      "featureCount": 406,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1821-1830",
+      "validFrom": 1821,
+      "validTo": 1830,
+      "file": "chunks/ce-1821-1830.geojson.gz",
+      "featureCount": 350,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1831-1840",
+      "validFrom": 1831,
+      "validTo": 1840,
+      "file": "chunks/ce-1831-1840.geojson.gz",
+      "featureCount": 322,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1841-1850",
+      "validFrom": 1841,
+      "validTo": 1850,
+      "file": "chunks/ce-1841-1850.geojson.gz",
+      "featureCount": 326,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1851-1860",
+      "validFrom": 1851,
+      "validTo": 1860,
+      "file": "chunks/ce-1851-1860.geojson.gz",
+      "featureCount": 361,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1861-1870",
+      "validFrom": 1861,
+      "validTo": 1870,
+      "file": "chunks/ce-1861-1870.geojson.gz",
+      "featureCount": 401,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1871-1880",
+      "validFrom": 1871,
+      "validTo": 1880,
+      "file": "chunks/ce-1871-1880.geojson.gz",
+      "featureCount": 244,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1881-1890",
+      "validFrom": 1881,
+      "validTo": 1890,
+      "file": "chunks/ce-1881-1890.geojson.gz",
+      "featureCount": 227,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1891-1900",
+      "validFrom": 1891,
+      "validTo": 1900,
+      "file": "chunks/ce-1891-1900.geojson.gz",
+      "featureCount": 239,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1901-1910",
+      "validFrom": 1901,
+      "validTo": 1910,
+      "file": "chunks/ce-1901-1910.geojson.gz",
+      "featureCount": 175,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1911-1920",
+      "validFrom": 1911,
+      "validTo": 1920,
+      "file": "chunks/ce-1911-1920.geojson.gz",
+      "featureCount": 405,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1921-1930",
+      "validFrom": 1921,
+      "validTo": 1930,
+      "file": "chunks/ce-1921-1930.geojson.gz",
+      "featureCount": 295,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1931-1940",
+      "validFrom": 1931,
+      "validTo": 1940,
+      "file": "chunks/ce-1931-1940.geojson.gz",
+      "featureCount": 267,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1941-1950",
+      "validFrom": 1941,
+      "validTo": 1950,
+      "file": "chunks/ce-1941-1950.geojson.gz",
+      "featureCount": 381,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1951-1960",
+      "validFrom": 1951,
+      "validTo": 1960,
+      "file": "chunks/ce-1951-1960.geojson.gz",
+      "featureCount": 200,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1961-1970",
+      "validFrom": 1961,
+      "validTo": 1970,
+      "file": "chunks/ce-1961-1970.geojson.gz",
+      "featureCount": 216,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1971-1980",
+      "validFrom": 1971,
+      "validTo": 1980,
+      "file": "chunks/ce-1971-1980.geojson.gz",
+      "featureCount": 250,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1981-1990",
+      "validFrom": 1981,
+      "validTo": 1990,
+      "file": "chunks/ce-1981-1990.geojson.gz",
+      "featureCount": 230,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-1991-2000",
+      "validFrom": 1991,
+      "validTo": 2000,
+      "file": "chunks/ce-1991-2000.geojson.gz",
+      "featureCount": 251,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-2001-2010",
+      "validFrom": 2001,
+      "validTo": 2010,
+      "file": "chunks/ce-2001-2010.geojson.gz",
+      "featureCount": 216,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-2011-2020",
+      "validFrom": 2011,
+      "validTo": 2020,
+      "file": "chunks/ce-2011-2020.geojson.gz",
+      "featureCount": 210,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    },
+    {
+      "id": "ce-2021-2024",
+      "validFrom": 2021,
+      "validTo": 2024,
+      "file": "chunks/ce-2021-2024.geojson.gz",
+      "featureCount": 392,
+      "confidence": "approximate",
+      "source": "Cliopatria v0.1.3"
+    }
+  ]
+}
