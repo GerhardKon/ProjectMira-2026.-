@@ -18,14 +18,13 @@
 
 ## 1. 🏗 High-Level Стек и Архитектура
 
-- **Frontend Core:** React 19, React Router v7, Vite/Craco, Tailwind CSS, Lucide React, Radix UI (`@radix-ui/*`), Sonner / Toaster.
+- **Frontend Core:** React 19, React Router v7, Create React App (react-scripts 5.0.1) + Craco 7.1.0, Tailwind CSS, Lucide React.
 - **Картографический движок (Primary 2D/Globe):** MapLibre GL JS v6 (`maplibre-gl ^6.14.0`) с поддержкой глобусной проекции, кастомных шейдеров и кластеризации.
   - Подложка мира: векторные тайлы **OpenFreeMap**.
   - Детализация древних городов: **OpenHistoricalMap** (автоматический переход при масштабе Рима 30 г. до н. э. / эпоха Августа).
 - **Исторические границы (Polities):** Набор **Cliopatria** (Seshat Global History Databank, CC BY 4.0) — 99 сжатых GeoJSON-пакетов по временным окнам в `frontend/public/data/boundaries/`.
-- **3D Графика (Fallback / Celestial):** Three.js + `@react-three/fiber` + `@react-three/drei` (`Earth3D.jsx`, `Scene3D.jsx`).
-- **State Management:** **Zustand** (`frontend/src/store/useAtlasStore.js`) + локальное кэширование в `localStorage`.
-- **Архитектурный принцип (Zero-Backend Static Atlas):** Для работы интерактивного атласа бэкенд не требуется. Вся временная математика, фильтрация границ и 141+ исторических событий обрабатываются на клиенте.
+- **State Management:** **Кастомный реактивный Store** (`frontend/src/store/useAtlasStore.js` на базе нативного `useSyncExternalStore` из `store/createStore.js`), полностью совместимый по контракту с API Zustand, с локальным кэшированием в `localStorage`.
+- **Архитектурный принцип (Zero-Backend Static Atlas):** Для работы интерактивного атласа бэкенд не требуется. Вся временная математика, фильтрация границ и корпус из **407 уникальных исторических событий** из 10 источников обрабатываются на клиенте.
 
 ---
 
@@ -35,12 +34,12 @@
 ```mermaid
 flowchart TD
     User([Пользователь / Ученик]) -->|Сдвиг шкалы времени| Timeline[Timeline.jsx / Slider]
-    Timeline -->|setSelectedYear BCE/CE| Zustand[(useAtlasStore)]
+    Timeline -->|setSelectedYear BCE/CE| Store[(useAtlasStore)]
     
-    Zustand -->|Год + Категория| TemporalFilter{temporalDateMath}
+    Store -->|Год + Категория| TemporalFilter{temporalDateMath}
     
     TemporalFilter -->|Выбор GeoJSON окна| BoundariesLoader[99 пакетов Cliopatria / public]
-    TemporalFilter -->|Выборка событий| EventCorpus[141+ Curated Events & Enriched Wiki]
+    TemporalFilter -->|Выборка событий| EventCorpus[407 Curated & Supplement Events]
     TemporalFilter -->|Выборка городов| CityDB[historicalCitiesData.js]
     
     BoundariesLoader -->|Векторные полигоны| MapLibre[MapLibre GL JS v6 Canvas]
@@ -99,7 +98,7 @@ sequenceDiagram
     autonumber
     actor User as Пользователь
     participant TL as Timeline.jsx
-    participant Store as useAtlasStore (Zustand)
+    participant Store as useAtlasStore
     participant ML as MapLibreAtlasPrototype.jsx
     participant Cache as BoundaryCache / Network
     participant Canvas as MapLibre WebGL Viewport
@@ -161,20 +160,21 @@ ProjectMira-main/
 ├── README.md                          # Полное руководство, охват эпох и ограничения
 ├── RUN.md                             # Инструкция запуска frontend
 ├── frontend/
-│   ├── package.json                   # Зависимости (React 19, MapLibre v6, Radix, Three)
-│   ├── craco.config.js                # Конфигурация сборки
+│   ├── package.json                   # Зависимости (React 19, MapLibre v6, Radix, Tailwind)
+│   ├── craco.config.js                # Конфигурация сборки и alias @/
 │   ├── public/
 │   │   └── data/
 │   │       └── boundaries/            # 99 сжатых GeoJSON пакетов Cliopatria
 │   │           ├── index.json         # Индекс временных окон
 │   │           └── ATTRIBUTION.md     # Лицензия CC BY 4.0 (Seshat Databank)
 │   ├── scripts/
+│   │   ├── copy-maplibre-worker.cjs   # Подготовка worker assets MapLibre
 │   │   └── buildCliopatriaBoundaries.py # Скрипт сборки GeoJSON из исходного архива
 │   └── src/
-│       ├── App.js                     # Роутер, точка сборки, инициализация каталога
+│       ├── App.js                     # Роутер, точка сборки, объединение 407 событий
 │       ├── store/
-│       │   ├── useAtlasStore.js       # Центральный Zustand store (время, слои, сущности)
-│       │   └── createStore.js         # Обертка для легковесного реактивного стора
+│       │   ├── useAtlasStore.js       # Центральный реактивный store (время, слои, сущности)
+│       │   └── createStore.js         # Zero-dependency стор на базе useSyncExternalStore
 │       ├── components/                # UI Компоненты
 │       │   ├── MapLibreAtlasPrototype.jsx # Главный картографический движок (MapLibre v6)
 │       │   ├── Timeline.jsx           # Временная шкала BCE/CE с гистограммой
@@ -184,23 +184,27 @@ ProjectMira-main/
 │       │   ├── HistoryCatalogPanel.jsx# Поиск и фильтрация по 17 категориям
 │       │   ├── StudyModePage.jsx      # Режим тренажера и подготовки к ЕГЭ/ОГЭ
 │       │   ├── StoryTourMode.jsx      # Сюжетные исторические экскурсии
-│       │   ├── MapLayerDock.jsx       # Панель переключения слоев (границы, арки, тайлы)
-│       │   ├── Earth3D.jsx / Scene3D.jsx # 3D Three.js альтернативная визуализация
-│       │   └── ui/                    # Базовые Radix/Tailwind компоненты
-│       ├── data/                      # Исторические датасеты и энциклопедии
-│       │   ├── historicalEvents.js    # Базовые исторические события
-│       │   ├── curatedEvents.js       # 141+ отобранное и выверенное событие
-│       │   ├── historicalCitiesData.js# База древних и современных городов с этимологией
-│       │   ├── polityHistoricalEncyclopedia.js # База знаний по государствам и империям
-│       │   ├── eventGeodesicArcs.js   # Геодезические дуги торговых путей и походов
-│       │   ├── timelinePeriods.js     # Определение 8 глобальных исторических эпох
-│       │   ├── temporalDateMath.js    # Математика и парсинг отрицательных дат (BCE/CE)
-│       │   ├── examHistoricalEvents.js# Экзаменационный банк событий
-│       │   └── studyQuestions.js      # Банк тестовых вопросов ЕГЭ/ОГЭ
-│       └── hooks/
-│           ├── useMapCamera.js        # Плавное управление камерой и зумом
-│           └── useHistoricalBoundaries.js # Хук загрузки и кэширования GeoJSON
-└── legacy/                            # Отдельный устаревший FastAPI бэкенд (не используется)
+│       │   └── MapLayerDock.jsx       # Панель переключения слоев (границы, арки, тайлы)
+│       └── data/                      # Исторические датасеты и энциклопедии (407 событий)
+│           ├── mockData.js            # Базовые события и новости
+│           ├── curatedEvents.js       # Отобранные и верифицированные события
+│           ├── verifiedHistoricalEventSupplement.js # Проверенные дополнения
+│           ├── globalRegionalHistorySupplement.js   # Региональные хроники
+│           ├── globalTimelineEventsExpander.js      # Глобальный экспандер ленты
+│           ├── wikipediaEventEnrichment.js          # Обогащение из Википедии
+│           ├── examHistoricalEvents.js              # Экзаменационный банк событий
+│           ├── modernAndGlobalEventsSupplement.js   # Новое и новейшее время
+│           ├── globalTwentiethCenturySupplement.js  # XX век
+│           ├── historicalConnectionsSupplement.js  # Торговые и дипломатические связи
+│           ├── historicalCitiesData.js# База древних и современных городов с этимологией
+│           ├── polityHistoricalEncyclopedia.js # База знаний по государствам и империям
+│           ├── spatialCountryClassifier.js     # Пространственный классификатор стран
+│           ├── additionalCountryProfiles.js    # Энциклопедические профили стран
+│           ├── eventGeodesicArcs.js   # Геодезические дуги торговых путей и походов
+│           ├── timelinePeriods.js     # Определение 8 глобальных исторических эпох
+│           ├── temporalDateMath.js    # Математика и парсинг отрицательных дат (BCE/CE)
+│           └── studyQuestions.js      # Банк тестовых вопросов ЕГЭ/ОГЭ
+└── legacy/                            # Отдельный устаревший сервис (не используется)
 ```
 
 ---
@@ -223,7 +227,7 @@ ProjectMira-main/
 
 ---
 
-## 5. ⚛️ Иерархия State-менеджмента (Zustand)
+## 5. ⚛️ Иерархия State-менеджмента (useAtlasStore / useSyncExternalStore)
 
 В отличие от классического React с пробросом пропсов (prop drilling), все глобальные состояния управляются через центральный хук:
 ```javascript

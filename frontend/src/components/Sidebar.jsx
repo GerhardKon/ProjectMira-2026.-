@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { User, Library, Settings, Menu, X, Globe, LogOut, GraduationCap, BrainCircuit } from 'lucide-react';
+import { User, Library, Settings, Menu, X, Globe, LogOut, GraduationCap, BrainCircuit, Info } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 const Sidebar = ({ isOpen, setIsOpen, activeSubMenu, setActiveSubMenu, onOpenTutor }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [isLegendOpen, setIsLegendOpen] = useState(false);
 
   // Оптимизированное меню: только ключевые разделы
   const menuItems = [
@@ -12,6 +13,11 @@ const Sidebar = ({ isOpen, setIsOpen, activeSubMenu, setActiveSubMenu, onOpenTut
       id: 'map',
       icon: Globe,
       label: 'Карта Мира',
+    },
+    {
+      id: 'legend',
+      icon: Info,
+      label: 'Обозначения на карте',
     },
     {
       id: 'ai-tutor',
@@ -49,6 +55,10 @@ const Sidebar = ({ isOpen, setIsOpen, activeSubMenu, setActiveSubMenu, onOpenTut
   const activeItem = currentPath === '' ? 'map' : currentPath;
 
   const handleItemClick = (itemId) => {
+    if (itemId === 'legend') {
+      setIsLegendOpen((prev) => !prev);
+      return;
+    }
     if (itemId === 'ai-tutor') {
       onOpenTutor?.();
       setIsOpen(false);
@@ -102,10 +112,10 @@ const Sidebar = ({ isOpen, setIsOpen, activeSubMenu, setActiveSubMenu, onOpenTut
         </div>
 
         {/* Menu Items */}
-        <nav className="flex-1 py-6 px-4 space-y-2">
+        <nav className="flex-1 py-6 px-4 space-y-2 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeItem === item.id;
+            const isActive = item.id === 'legend' ? isLegendOpen : activeItem === item.id;
             
             return (
               <div key={item.id} className="overflow-hidden">
@@ -117,14 +127,53 @@ const Sidebar = ({ isOpen, setIsOpen, activeSubMenu, setActiveSubMenu, onOpenTut
                       : 'text-gray-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <Icon className={`w-5 h-5 transition-colors ${item.isAi ? 'text-sky-400' : isActive ? 'text-blue-400' : 'text-gray-500 group-hover:text-white'}`} />
+                  <Icon className={`w-5 h-5 transition-colors ${item.isAi ? 'text-sky-400' : isActive ? 'text-amber-400' : 'text-gray-500 group-hover:text-white'}`} />
                   <span className="text-sm font-medium tracking-wide flex-1 text-left">{item.label}</span>
                   {item.isAi && (
                     <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">
                       AI
                     </span>
                   )}
+                  {item.id === 'legend' && (
+                    <span className="text-[10px] font-semibold text-amber-400/80">
+                      {isLegendOpen ? '▲' : '▼'}
+                    </span>
+                  )}
                 </button>
+
+                {/* Legend Card Component */}
+                {item.id === 'legend' && isLegendOpen && (
+                  <div className="mt-2.5 mx-1 bg-slate-900/90 border border-slate-700/60 rounded-xl p-3.5 space-y-3 text-xs text-slate-200 shadow-inner">
+                    <div className="space-y-2 text-[11px]">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-3.5 h-3.5 rotate-45 border border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)] shrink-0 rounded-[2px]" />
+                        <span><strong className="text-amber-300">Исторический город</strong> — досье, этимология и архивные фото</span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-3.5 h-3.5 rounded-full border border-sky-400 bg-sky-500/80 shadow-[0_0_8px_rgba(56,189,248,0.6)] shrink-0" />
+                        <span><strong className="text-sky-300">Событие / Кластер</strong> — маркер с бейджем количества</span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-4 h-2.5 rounded bg-emerald-500/40 border border-emerald-400/80 shrink-0" />
+                        <span><strong className="text-emerald-300">Исторические государства</strong> — границы Cliopatria</span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-4 h-2.5 rounded bg-cyan-200/40 border border-cyan-100/70 shrink-0" />
+                        <span><strong>Ледник / шельфовый лёд</strong></span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-4 h-2.5 rounded border border-dashed border-slate-400 bg-transparent shrink-0" />
+                        <span><strong>Зона без датированного контура</strong></span>
+                      </div>
+                    </div>
+                    <p className="text-[10px] italic text-slate-400 leading-relaxed border-t border-slate-800/80 pt-2">
+                      «Нет контура в выбранном наборе — это не значит, что здесь не жили люди».
+                    </p>
+                    <p className="text-[9px] text-slate-400/80 leading-normal">
+                      Базовая подложка — современный географический ориентир. Исторические границы показаны цветными полигонами Cliopatria.
+                    </p>
+                  </div>
+                )}
                 
                 {/* Sub Menu with animation */}
                 <div className={`space-y-1 ml-12 overflow-hidden transition-all duration-300 ease-in-out ${

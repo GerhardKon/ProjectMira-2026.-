@@ -841,7 +841,10 @@ const MapLibreAtlasPrototype = ({
       maxPitch: 55,
       pitch: 0,
       attributionControl: { compact: true },
-      cooperativeGestures: true,
+      cooperativeGestures: false,
+      dragPan: true,
+      touchZoomRotate: true,
+      touchPitch: true,
       dragRotate: true,
       pitchWithRotate: true,
       fadeDuration: 150,
@@ -1598,29 +1601,31 @@ const MapLibreAtlasPrototype = ({
         {baseStyle === 'ohm' && <div className="maplibre-prototype__coverage">BCE фильтр проверяется отдельно; при отсутствии датированных свойств слой не считается точным.</div>}
       </section>
 
-      <div className="maplibre-prototype__legend" aria-label="Легенда карты">
-        <p className="maplibre-prototype__legend-title">Обозначения на карте</p>
-        <div className="maplibre-prototype__legend-items">
-          <div className="maplibre-prototype__legend-row">
-            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--city" />
-            <span>Исторический город (досье и фото)</span>
+      {!embedded && (
+        <div className="maplibre-prototype__legend" aria-label="Легенда карты">
+          <p className="maplibre-prototype__legend-title">Обозначения на карте</p>
+          <div className="maplibre-prototype__legend-items">
+            <div className="maplibre-prototype__legend-row">
+              <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--city" />
+              <span>Исторический город (досье и фото)</span>
+            </div>
+            <div className="maplibre-prototype__legend-row">
+              <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--glacier" />
+              <span>Ледник / шельфовый лёд</span>
+            </div>
+            <div className="maplibre-prototype__legend-row">
+              <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--gap" />
+              <span>Зона без датированного контура</span>
+            </div>
           </div>
-          <div className="maplibre-prototype__legend-row">
-            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--glacier" />
-            <span>Ледник / шельфовый лёд</span>
-          </div>
-          <div className="maplibre-prototype__legend-row">
-            <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--gap" />
-            <span>Зона без датированного контура</span>
-          </div>
+          <p className="maplibre-prototype__legend-quote">
+            «Нет контура в выбранном наборе — это не значит, что здесь не жили люди».
+          </p>
+          <p className="maplibre-prototype__legend-disclaimer">
+            Базовая подложка — современный географический ориентир, не реконструкция древности. Исторические границы показаны цветными полигонами Cliopatria.
+          </p>
         </div>
-        <p className="maplibre-prototype__legend-quote">
-          «Нет контура в выбранном наборе — это не значит, что здесь не жили люди».
-        </p>
-        <p className="maplibre-prototype__legend-disclaimer">
-          Базовая подложка — современный географический ориентир, не реконструкция древности. Исторические границы показаны цветными полигонами Cliopatria.
-        </p>
-      </div>
+      )}
 
       <button type="button" className="maplibre-prototype__rome-shortcut" onClick={flyToRome}>
         <RotateCcw size={14} /> Проверить Рим · 30 до н. э.

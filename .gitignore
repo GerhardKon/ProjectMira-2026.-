@@ -30,7 +30,10 @@ __pycache__/
 venv/
 .venv/
 
-# Temporary and agent directories
+# Legacy backend (separate repository/archive)
+legacy/
+
+# Temporary, generator and agent directories
 .work/
 .manus/
 .cursor/
@@ -38,6 +41,10 @@ venv/
 outputs/
 .vscode/
 .idea/
+.gitconfig
+test_result.md
+preview_app.html
+manus-webdev.json
 
 # Environment files
 .env

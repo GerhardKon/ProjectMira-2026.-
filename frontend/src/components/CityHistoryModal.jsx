@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Landmark,
@@ -31,6 +31,12 @@ export default function CityHistoryModal({
 }) {
   const [activeTab, setActiveTab] = useState('etymology');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [failedImages, setFailedImages] = useState({});
+
+  useEffect(() => {
+    setFailedImages({});
+    setActiveImageIndex(0);
+  }, [city?.id]);
 
   if (!isOpen || !city) return null;
 
@@ -243,12 +249,22 @@ export default function CityHistoryModal({
               {currentImage ? (
                 <div className="city-modal-gallery-main">
                   <div className="city-modal-gallery-frame">
-                    <img
-                      src={currentImage.url}
-                      alt={currentImage.caption || city.name}
-                      className="city-modal-gallery-img"
-                      referrerPolicy="no-referrer"
-                    />
+                    {failedImages[activeImageIndex] ? (
+                      <div className="city-modal-gallery-fallback">
+                        <Landmark size={42} className="city-modal-fallback-icon" />
+                        <span className="city-modal-fallback-badge">{city.eraTag || formatYearLabel(city.foundingYear)}</span>
+                        <strong className="city-modal-fallback-title">{currentImage.caption || city.name}</strong>
+                        <p className="city-modal-fallback-subtitle">{city.name} · {city.country}</p>
+                      </div>
+                    ) : (
+                      <img
+                        src={currentImage.url}
+                        alt={currentImage.caption || city.name}
+                        className="city-modal-gallery-img"
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedImages((prev) => ({ ...prev, [activeImageIndex]: true }))}
+                      />
+                    )}
                   </div>
                   <div className="city-modal-gallery-caption">
                     <p>{currentImage.caption}</p>
@@ -270,7 +286,16 @@ export default function CityHistoryModal({
                       className={`city-modal-gallery-thumb ${idx === activeImageIndex ? 'is-active' : ''}`}
                       onClick={() => setActiveImageIndex(idx)}
                     >
-                      <img src={img.url} alt="" referrerPolicy="no-referrer" />
+                      {failedImages[idx] ? (
+                        <span className="city-modal-thumb-fallback"><Landmark size={14} /></span>
+                      ) : (
+                        <img
+                          src={img.url}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          onError={() => setFailedImages((prev) => ({ ...prev, [idx]: true }))}
+                        />
+                      )}
                     </button>
                   ))}
                 </div>

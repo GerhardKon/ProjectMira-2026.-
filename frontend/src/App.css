@@ -817,12 +817,54 @@ button, a, input, select { transition: color .22s ease, background-color .22s ea
   .era-context-panel { right: 20px; }
 }
 @media (max-width: 760px) {
-  :root { --screen-gutter: 12px; --ui-cell: 44px; --map-bottom-safe: 76px; }
-  .atlas-tool-rail { top: 74px; left: 12px; }
-  .history-catalog, .era-context-panel { top: auto; right: 12px; bottom: 76px; left: 68px; width: auto; max-height: 42dvh; }
-  .map-layer-dock { top: 74px; right: 12px; left: 68px; width: auto; }
-  .map-layer-compact-trigger { top: 74px; left: 68px; }
-  .era-panel-toggle { top: 74px; right: 12px; }
+  :root { --screen-gutter: 10px; --ui-cell: 38px; --map-bottom-safe: 76px; }
+  .atlas-tool-rail {
+    top: 72px;
+    left: 10px;
+    gap: 6px;
+    width: 38px;
+    max-height: calc(100dvh - 145px);
+    overflow-y: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .atlas-tool-rail::-webkit-scrollbar { display: none; }
+  .history-catalog, .era-context-panel {
+    top: auto;
+    right: 10px;
+    bottom: 76px;
+    left: 54px;
+    width: auto;
+    max-height: 44dvh;
+  }
+  .map-layer-dock {
+    top: 72px;
+    right: 10px;
+    left: 54px;
+    width: auto;
+    max-width: min(320px, calc(100vw - 64px));
+  }
+  .map-layer-compact-trigger { top: 72px; left: 54px; }
+  .era-panel-toggle { top: 72px; right: 10px; }
+  .capitals-popover {
+    top: 72px;
+    right: 10px;
+    left: 54px;
+    width: auto;
+    max-width: min(320px, calc(100vw - 64px));
+    max-height: 55dvh;
+    overflow-y: auto;
+  }
+  .tour-selector-sheet {
+    top: 72px;
+    right: 10px;
+    left: 54px;
+    transform: none;
+    width: auto;
+    max-width: min(340px, calc(100vw - 64px));
+    max-height: 55dvh;
+    overflow-y: auto;
+  }
   .timeline-shell { height: 88px; margin: 0 0 8px; }
   .timeline-heading { grid-template-columns: 1fr auto; gap: 8px; }
   .timeline-era { display: none; }

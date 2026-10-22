@@ -127,6 +127,48 @@ function AtlasHome({
   const [activeStoryTour, setActiveStoryTour] = useState(null);
   const [activeTourStepIndex, setActiveTourStepIndex] = useState(0);
 
+  useEffect(() => {
+    if (selectedPolity || selectedRegionalHint || activeSurface) {
+      setIsCapitalsOpen(false);
+      setIsTourSelectorOpen(false);
+    }
+  }, [selectedPolity, selectedRegionalHint, activeSurface]);
+
+  const handleToggleCapitals = () => {
+    setIsCapitalsOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setIsTourSelectorOpen(false);
+        onSurfaceToggle?.(null);
+        onSelectPolity?.(null);
+        onSelectRegionalHint?.(null);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleTourSelector = () => {
+    setIsTourSelectorOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setIsCapitalsOpen(false);
+        onSurfaceToggle?.(null);
+        onSelectPolity?.(null);
+        onSelectRegionalHint?.(null);
+      }
+      return next;
+    });
+  };
+
+  const handleOpenTutor = () => {
+    setIsCapitalsOpen(false);
+    setIsTourSelectorOpen(false);
+    onSurfaceToggle?.(null);
+    onSelectPolity?.(null);
+    onSelectRegionalHint?.(null);
+    onOpenTutor?.();
+  };
+
   const newsFilters = useMemo(() => {
     const ids = Array.from(new Set(newsEvents.flatMap((event) => getEventCategoryIds(event))));
     return [
@@ -171,7 +213,7 @@ function AtlasHome({
         <button
           type="button"
           className="atlas-tool-rail-ai"
-          onClick={onOpenTutor}
+          onClick={handleOpenTutor}
           aria-label="ИИ-педагог по истории MIRA"
           title="🧠 ИИ-педагог MIRA · Анализ эпохи, разбор причин и подготовка к экзаменам (ЕГЭ/ОГЭ)"
         >
@@ -181,8 +223,8 @@ function AtlasHome({
         <button type="button" className={activeSurface === 'catalog' ? 'is-active' : ''} onClick={() => onSurfaceToggle('catalog')} aria-label="Открыть каталог" aria-expanded={activeSurface === 'catalog'}><Search size={15} /></button>
         <button type="button" className={activeSurface === 'era' ? 'is-active' : ''} onClick={() => onSurfaceToggle('era')} aria-label="Открыть контекст периода" aria-expanded={activeSurface === 'era'}><PanelRight size={15} /></button>
         <button type="button" className={activeSurface === 'layers' ? 'is-active' : ''} onClick={() => onSurfaceToggle('layers')} aria-label="Открыть слои карты" aria-expanded={activeSurface === 'layers'}><Layers3 size={15} /></button>
-        <button type="button" className={isCapitalsOpen ? 'is-active' : ''} onClick={() => { setIsCapitalsOpen((o) => !o); setIsTourSelectorOpen(false); }} aria-label="Древние столицы" title="Древние центры цивилизаций"><Landmark size={15} /></button>
-        <button type="button" className={isTourSelectorOpen || activeStoryTour ? 'is-active' : ''} onClick={() => { setIsTourSelectorOpen((o) => !o); setIsCapitalsOpen(false); }} aria-label="Исторические маршруты" title="Сюжетные исторические маршруты"><Compass size={15} /></button>
+        <button type="button" className={isCapitalsOpen ? 'is-active' : ''} onClick={handleToggleCapitals} aria-label="Древние столицы" title="Древние центры цивилизаций"><Landmark size={15} /></button>
+        <button type="button" className={isTourSelectorOpen || activeStoryTour ? 'is-active' : ''} onClick={handleToggleTourSelector} aria-label="Исторические маршруты" title="Сюжетные исторические маршруты"><Compass size={15} /></button>
         <button type="button" onClick={onRomeFocus} aria-label="Перейти к архивной карте Рима, 30 год до нашей эры" title="Рим · 30 до н. э."><MapPinned size={15} /></button>
         <button type="button" onClick={onWorldFocus} aria-label="Показать общий вид мира" title="Общий вид мира"><Globe size={15} /></button>
         <button type="button" className={activeSurface === 'timeline' ? 'is-active' : ''} onClick={() => onSurfaceToggle('timeline')} aria-label="Открыть временную шкалу" aria-expanded={activeSurface === 'timeline'}><Clock3 size={15} /></button>

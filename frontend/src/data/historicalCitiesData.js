@@ -12,7 +12,9 @@
  * - Verified archival photographs, engravings, and archaeological reconstructions
  */
 
-export const HISTORICAL_CITIES = [
+import verifiedCityPhotos from './verifiedCityPhotos.json';
+
+const RAW_HISTORICAL_CITIES = [
   // =========================================================================
   // 1. Pax Romana / Classical Era (30 BCE - 100 CE)
   // =========================================================================
@@ -1212,6 +1214,13 @@ export const HISTORICAL_CITIES = [
     ],
   },
 ];
+
+export const HISTORICAL_CITIES = RAW_HISTORICAL_CITIES.map((city) => ({
+  ...city,
+  archivalImages: (verifiedCityPhotos[city.id] && verifiedCityPhotos[city.id].length > 0)
+    ? verifiedCityPhotos[city.id]
+    : (city.archivalImages || []),
+}));
 
 /**
  * Creates a GeoJSON FeatureCollection of historical cities.

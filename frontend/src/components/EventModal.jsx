@@ -13,6 +13,7 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
   const [shareState, setShareState] = useState('idle');
   const [modalTab, setModalTab] = useState('article'); // 'article' | 'graph'
   const [mediaImageError, setMediaImageError] = useState(false);
+  const [wikiMedia, setWikiMedia] = useState(null);
   const [isAiVisualizerOpen, setIsAiVisualizerOpen] = useState(false);
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
 
@@ -25,8 +26,56 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
   const media = useMemo(() => getEventMedia(event), [event]);
 
   useEffect(() => {
+    if (!event) return;
     setMediaImageError(false);
-  }, [media?.imageUrl]);
+    setWikiMedia(null);
+
+    // If we have a verified media image and no error, skip wiki lookup
+    if (media?.imageUrl && !mediaImageError) return;
+
+    let active = true;
+    const sources = event.sources || event.archiveLinks || [];
+    const wikiSource = sources.find((s) => s?.url && /wikipedia\.org\/wiki\//i.test(s.url));
+    let articleTitle = null;
+    let lang = 'ru';
+
+    if (wikiSource?.url) {
+      const match = wikiSource.url.match(/https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([^#?]+)/i);
+      if (match) {
+        lang = match[1];
+        articleTitle = decodeURIComponent(match[2]);
+      }
+    }
+
+    if (!articleTitle && event.title) {
+      articleTitle = event.title.split('—')[0].split('(')[0].trim().replace(/\s+/g, '_');
+    }
+
+    if (articleTitle) {
+      fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(articleTitle)}`, {
+        headers: { Accept: 'application/json' }
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data) return;
+          const url = data.thumbnail?.source || data.originalimage?.source;
+          if (url) {
+            setWikiMedia({
+              imageUrl: url,
+              imageCaption: data.description || event.title,
+              imageAttribution: `Википедия (${lang.toUpperCase()}) / Всемирная историческая энциклопедия`,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [event, media?.imageUrl, mediaImageError]);
+
+  const activeMedia = (!mediaImageError && media?.imageUrl) ? media : wikiMedia;
 
   if (!event) return null;
 
@@ -68,8 +117,8 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
             <div
               className="event-hero-image"
               style={{
-                backgroundImage: media?.imageUrl
-                  ? `url("${media.imageUrl}")`
+                backgroundImage: activeMedia?.imageUrl
+                  ? `url("${activeMedia.imageUrl}")`
                   : (event.image ? `url("${event.image}")` : undefined)
               }}
             />
@@ -119,22 +168,28 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
             <div className="event-content-grid">
               <main className="event-article-column">
               <p className="event-summary">{event.description}</p>
-              {media?.imageUrl && !mediaImageError && (
+              {activeMedia?.imageUrl && (
                 <div className="event-archival-photo-block">
                   <div className="event-archival-photo-frame">
                     <img
-                      src={media.imageUrl}
-                      alt={media.imageCaption || event.title}
+                      src={activeMedia.imageUrl}
+                      alt={activeMedia.imageCaption || event.title}
                       className="event-archival-photo-img"
                       loading="lazy"
                       referrerPolicy="no-referrer"
-                      onError={() => setMediaImageError(true)}
+                      onError={() => {
+                        if (activeMedia === media) {
+                          setMediaImageError(true);
+                        } else {
+                          setWikiMedia(null);
+                        }
+                      }}
                     />
                   </div>
                   <div className="event-archival-photo-legend">
-                    <span className="event-archival-caption">{media.imageCaption}</span>
-                    {media.imageAttribution && (
-                      <small className="event-archival-attr">{media.imageAttribution}</small>
+                    <span className="event-archival-caption">{activeMedia.imageCaption}</span>
+                    {activeMedia.imageAttribution && (
+                      <small className="event-archival-attr">{activeMedia.imageAttribution}</small>
                     )}
                   </div>
                 </div>

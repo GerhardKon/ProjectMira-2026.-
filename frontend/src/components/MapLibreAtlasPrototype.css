@@ -1511,11 +1511,7 @@
 }
 
 .maplibre-prototype--embedded .maplibre-prototype__legend {
-  position: fixed;
-  z-index: 25;
-  bottom: 20px;
-  left: 20px;
-  display: flex;
+  display: none !important;
 }
 
 .maplibre-prototype__legend-title {
@@ -1935,10 +1931,6 @@ body:has(.regional-hint-card) .era-panel-toggle {
   }
 
   .maplibre-prototype__legend {
-    bottom: 74px;
-    left: 10px;
-    max-width: 220px;
-    padding: 8px 10px;
-    font-size: 9px;
+    display: none !important;
   }
 }
