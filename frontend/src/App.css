@@ -450,12 +450,21 @@ canvas {
 .library-events.is-list { grid-template-columns:1fr; }
 .library-events.is-list .library-event-copy p { -webkit-line-clamp:1; }
 
+.event-dialog > button[data-state],
+.event-dialog > button.absolute {
+  display: none !important;
+}
+
 @media (max-width: 720px) {
-  .event-content-grid { grid-template-columns:1fr; gap:17px; }
-  .event-hero { min-height:220px; }
-  .event-summary { font-size:16px; }
+  .event-dialog { width: 96vw !important; max-width: 96vw !important; max-height: 94vh !important; border-radius: 16px !important; }
+  .event-content-grid { grid-template-columns:1fr; gap:17px; padding: 16px clamp(14px, 3vw, 20px) 24px; }
+  .event-hero { min-height:200px; }
+  .event-hero-copy { padding: 20px 16px 18px; }
+  .event-title { font-size: 22px; }
+  .event-summary { font-size:14px; }
   .event-source-column { display:grid; grid-template-columns:1fr; }
   .event-actions { flex-direction:column; }
+  .event-close { top: 10px; right: 10px; width: 32px; height: 32px; }
   .library-heading-row { align-items:flex-start; flex-direction:column; gap:12px; }
   .library-events { grid-template-columns:1fr; }
 }

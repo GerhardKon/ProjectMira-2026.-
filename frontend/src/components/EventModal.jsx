@@ -111,7 +111,7 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
         }
         onClose(open);
       }}>
-      <DialogContent className="event-dialog bg-black/95 border border-white/10 text-white max-w-5xl p-0 overflow-hidden shadow-2xl rounded-2xl gap-0 max-h-[90vh] flex flex-col">
+      <DialogContent showClose={false} className="event-dialog bg-black/95 border border-white/10 text-white max-w-5xl p-0 overflow-hidden shadow-2xl rounded-2xl gap-0 max-h-[90vh] flex flex-col">
         <div className="event-dialog-scroll">
           <div className="event-hero" style={{ '--event-accent': primaryCategory.color }}>
             <div

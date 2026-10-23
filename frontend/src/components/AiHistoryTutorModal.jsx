@@ -669,7 +669,7 @@ export default function AiHistoryTutorModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="ai-tutor-dialog">
+      <DialogContent showClose={false} className="ai-tutor-dialog">
         {/* Futuristic Symmetrical Header */}
         <div className="ai-tutor-header">
           <div className="ai-tutor-header-glow" />
@@ -749,7 +749,7 @@ export default function AiHistoryTutorModal({
         </div>
 
         {/* Content Body */}
-        <div className="ai-tutor-body">
+        <div className={`ai-tutor-body ${activeTab === 'chat' ? 'ai-tutor-body--chat' : ''}`}>
           {/* TAB 1: EXAM PREP */}
           {activeTab === 'exam' && (
             <>
