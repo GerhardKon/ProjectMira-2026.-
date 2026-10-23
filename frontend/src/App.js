@@ -27,6 +27,7 @@ import { examHistoricalEvents } from './data/examHistoricalEvents';
 import { modernAndGlobalEventsSupplement } from './data/modernAndGlobalEventsSupplement';
 import { globalTwentiethCenturySupplement } from './data/globalTwentiethCenturySupplement';
 import { historicalConnectionsSupplement } from './data/historicalConnectionsSupplement';
+import { russiaTimelineEncyclopedia } from './data/russiaTimelineEncyclopedia';
 import { normalizeLegacyEvents } from './data/legacyEventCorrections';
 import { eventMatchesCategory, getEventCategoryIds, historicalCategories } from './data/historicalTaxonomy';
 import { formatHistoricalYear, getHistoricalTemporalWindow, timelineMaxYear, timelineMinYear } from './data/timelinePeriods';
@@ -84,6 +85,7 @@ const allHistoricalEvents = [
   ...modernAndGlobalEventsSupplement,
   ...globalTwentiethCenturySupplement,
   ...historicalConnectionsSupplement,
+  ...russiaTimelineEncyclopedia,
 ];
 const getHistoricalWindow = (year) => getHistoricalTemporalWindow(year);
 
