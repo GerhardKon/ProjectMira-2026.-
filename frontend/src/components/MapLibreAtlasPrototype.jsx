@@ -165,7 +165,56 @@ function clearFeatureStates(map, ids, stateName) {
   });
 }
 
+function findPoliticalFillInsertionPoint(map) {
+  const layers = map.getStyle()?.layers;
+  if (!layers || layers.length === 0) return undefined;
+
+  for (const layer of layers) {
+    if (layer.id.startsWith('mira-')) continue;
+    const id = layer.id.toLowerCase();
+    const sourceLayer = (layer['source-layer'] || '').toLowerCase();
+
+    // Position historical territory fill UNDER waterways, buildings, roads, railways, and all labels:
+    if (
+      id === 'waterway' ||
+      id === 'water_name' ||
+      id === 'building' ||
+      id.startsWith('road') ||
+      id.startsWith('highway') ||
+      id.startsWith('railway') ||
+      id.startsWith('aeroway') ||
+      sourceLayer === 'transportation' ||
+      sourceLayer === 'building' ||
+      sourceLayer === 'waterway' ||
+      layer.type === 'symbol'
+    ) {
+      return layer.id;
+    }
+  }
+
+  const firstSymbol = layers.find((l) => !l.id.startsWith('mira-') && l.type === 'symbol');
+  return firstSymbol?.id;
+}
+
+function findPoliticalOutlineInsertionPoint(map) {
+  const layers = map.getStyle()?.layers;
+  if (!layers || layers.length === 0) return undefined;
+
+  for (const layer of layers) {
+    if (layer.id.startsWith('mira-')) continue;
+    if (layer.type === 'symbol' && /(place|label|poi|town|city|country)/i.test(layer.id)) {
+      return layer.id;
+    }
+  }
+
+  const firstSymbol = layers.find((l) => !l.id.startsWith('mira-') && l.type === 'symbol');
+  return firstSymbol?.id;
+}
+
 function installPrototypeLayers(map) {
+  const beforeFillId = findPoliticalFillInsertionPoint(map);
+  const beforeOutlineId = findPoliticalOutlineInsertionPoint(map);
+
   if (!map.getSource('mira-political-units')) {
     map.addSource('mira-political-units', {
       type: 'geojson',
@@ -183,16 +232,23 @@ function installPrototypeLayers(map) {
       paint: {
         'fill-color': ['get', '__miraColor'],
         'fill-opacity': ['case',
-          ['boolean', ['feature-state', 'selected'], false], 0.45,
-          ['boolean', ['feature-state', 'hover'], false], 0.32,
-          0.22,
+          ['boolean', ['feature-state', 'selected'], false], 0.38,
+          ['boolean', ['feature-state', 'hover'], false], 0.28,
+          0.18,
         ],
-        'fill-outline-color': 'rgba(255,255,255,0.14)',
+        'fill-outline-color': 'rgba(255,255,255,0.18)',
         'fill-color-transition': { duration: 180, delay: 0 },
         'fill-opacity-transition': { duration: 180, delay: 0 },
       },
-    });
+    }, beforeFillId);
+  } else if (beforeFillId && map.getLayer(beforeFillId)) {
+    try {
+      map.moveLayer('mira-political-fill', beforeFillId);
+    } catch (e) {
+      // ignore
+    }
   }
+
   if (!map.getLayer('mira-political-outline')) {
     map.addLayer({
       id: 'mira-political-outline',
@@ -205,15 +261,21 @@ function installPrototypeLayers(map) {
           ['get', '__miraColor'],
         ],
         'line-width': ['case',
-          ['boolean', ['feature-state', 'selected'], false], 2.0,
+          ['boolean', ['feature-state', 'selected'], false], 2.2,
           ['boolean', ['feature-state', 'hover'], false], 1.8,
-          ['interpolate', ['linear'], ['zoom'], 1, 0.55, 5, 0.8, 10, 1.35, 14, 2],
+          ['interpolate', ['linear'], ['zoom'], 1, 0.65, 5, 0.9, 10, 1.5, 14, 2.2],
         ],
         'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.95, 0.9],
         'line-color-transition': { duration: 180, delay: 0 },
         'line-width-transition': { duration: 180, delay: 0 },
       },
-    });
+    }, beforeOutlineId);
+  } else if (beforeOutlineId && map.getLayer(beforeOutlineId)) {
+    try {
+      map.moveLayer('mira-political-outline', beforeOutlineId);
+    } catch (e) {
+      // ignore
+    }
   }
 
   if (!map.getSource('mira-continent-labels')) {
@@ -536,7 +598,8 @@ function setModernContextVisibility(map, year, stylePropertyCache) {
     if (layer.source !== 'openmaptiles') return;
     const key = `${layer.id}`;
     const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
-    if (layer.type === 'symbol') {
+    const isTransportSymbol = /(transportation_name|highway_name|road_oneway|aeroway)/i.test(descriptor);
+    if (layer.type === 'symbol' && isTransportSymbol) {
       if (!stylePropertyCache.has(`${key}:visibility`)) {
         stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
       }
@@ -548,7 +611,7 @@ function setModernContextVisibility(map, year, stylePropertyCache) {
         stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
       }
       const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
-      map.setPaintProperty(layer.id, 'line-opacity', showModernDetail ? originalOpacity : 0.16);
+      map.setPaintProperty(layer.id, 'line-opacity', showModernDetail ? originalOpacity : 0.08);
     }
   });
 }
@@ -556,21 +619,68 @@ function setModernContextVisibility(map, year, stylePropertyCache) {
 function applyDarkMapPalette(map) {
   const layers = map.getStyle()?.layers || [];
   layers.forEach((layer) => {
+    const id = layer.id.toLowerCase();
+    const sourceLayer = (layer['source-layer'] || '').toLowerCase();
+    const descriptor = `${id} ${sourceLayer}`;
+
     if (layer.id === 'background' && layer.type === 'background') {
       map.setPaintProperty(layer.id, 'background-color', '#1e2933');
     }
-    if (layer.type === 'fill' && layer.source === 'openmaptiles' && layer['source-layer'] === 'water') {
+    if (layer.type === 'fill' && layer.source === 'openmaptiles' && sourceLayer === 'water') {
       map.setPaintProperty(layer.id, 'fill-color', '#062338');
     }
-    if (layer.type === 'fill' && (layer.id === 'landcover_glacier' || layer.id === 'landcover_ice_shelf' || /glacier|ice/i.test(layer.id))) {
+    if (layer.type === 'fill' && (id === 'landcover_glacier' || id === 'landcover_ice_shelf' || /glacier|ice/i.test(id))) {
       map.setPaintProperty(layer.id, 'fill-color', '#f8fafc');
       map.setPaintProperty(layer.id, 'fill-opacity', 0.98);
       if (typeof map.setLayerZoomRange === 'function') {
         try { map.setLayerZoomRange(layer.id, 0, 24); } catch (e) { /* keep visible across zoom */ }
       }
     }
-    if (layer.type === 'line' && layer.source === 'openmaptiles' && layer['source-layer'] === 'waterway') {
-      map.setPaintProperty(layer.id, 'line-color', '#17445a');
+    if (layer.type === 'fill' && id === 'building') {
+      map.setPaintProperty(layer.id, 'fill-color', 'rgba(30, 41, 59, 0.65)');
+      map.setPaintProperty(layer.id, 'fill-outline-color', 'rgba(148, 163, 184, 0.3)');
+    }
+    if (layer.type === 'line' && (sourceLayer === 'waterway' || id.includes('waterway'))) {
+      map.setPaintProperty(layer.id, 'line-color', '#38bdf8');
+      map.setPaintProperty(layer.id, 'line-opacity', 0.75);
+    }
+    if (layer.type === 'symbol') {
+      if (id.includes('water') || sourceLayer.includes('water')) {
+        map.setPaintProperty(layer.id, 'text-color', '#7dd3fc');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(6, 20, 36, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.8);
+      } else if (id.includes('road') || id.includes('highway') || sourceLayer.includes('transportation_name')) {
+        map.setPaintProperty(layer.id, 'text-color', '#cbd5e1');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(10, 15, 26, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.6);
+      } else {
+        map.setPaintProperty(layer.id, 'text-color', '#f8fafc');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(10, 15, 26, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 2.0);
+      }
+    }
+    if (layer.type === 'line' && (sourceLayer === 'transportation' || /highway|railway|road|aeroway/.test(descriptor))) {
+      if (id.includes('casing')) {
+        map.setPaintProperty(layer.id, 'line-color', 'rgba(15, 23, 42, 0.95)');
+      } else if (id.includes('motorway') || id.includes('trunk')) {
+        map.setPaintProperty(layer.id, 'line-color', '#f1f5f9');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.95);
+      } else if (id.includes('major')) {
+        map.setPaintProperty(layer.id, 'line-color', '#cbd5e1');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.9);
+      } else if (id.includes('minor') || id.includes('path') || id.includes('road_pier')) {
+        map.setPaintProperty(layer.id, 'line-color', '#94a3b8');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.85);
+      } else if (id.includes('railway')) {
+        if (id.includes('dashline')) {
+          map.setPaintProperty(layer.id, 'line-color', '#0f172a');
+        } else {
+          map.setPaintProperty(layer.id, 'line-color', '#cbd5e1');
+        }
+      } else if (id.includes('aeroway')) {
+        map.setPaintProperty(layer.id, 'line-color', '#94a3b8');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.8);
+      }
     }
   });
 }
@@ -587,12 +697,25 @@ function applyHistoricalMapPalette(map) {
   layers.forEach((layer) => {
     const explicitColor = colorByLayer[layer.id];
     if (explicitColor) map.setPaintProperty(layer.id, explicitColor[0], explicitColor[1]);
+    const id = layer.id.toLowerCase();
+    const sourceLayer = (layer['source-layer'] || '').toLowerCase();
+    const descriptor = `${id} ${sourceLayer}`;
+
     if (layer.type === 'symbol') {
-      map.setPaintProperty(layer.id, 'text-color', '#e7f0f2');
-      map.setPaintProperty(layer.id, 'text-halo-color', '#07141d');
-      map.setPaintProperty(layer.id, 'text-halo-width', 1.4);
+      if (id.includes('water') || sourceLayer.includes('water')) {
+        map.setPaintProperty(layer.id, 'text-color', '#7dd3fc');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(6, 20, 36, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.8);
+      } else if (id.includes('road') || id.includes('highway') || sourceLayer.includes('transportation_name')) {
+        map.setPaintProperty(layer.id, 'text-color', '#cbd5e1');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(7, 20, 29, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.6);
+      } else {
+        map.setPaintProperty(layer.id, 'text-color', '#f8fafc');
+        map.setPaintProperty(layer.id, 'text-halo-color', 'rgba(7, 20, 29, 0.95)');
+        map.setPaintProperty(layer.id, 'text-halo-width', 2.0);
+      }
     }
-    const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
     if (layer.type === 'fill' && /glacier|ice/.test(descriptor)) {
       map.setPaintProperty(layer.id, 'fill-color', '#f8fafc');
       map.setPaintProperty(layer.id, 'fill-opacity', 0.98);
@@ -601,7 +724,22 @@ function applyHistoricalMapPalette(map) {
       }
     }
     if (layer.type === 'line' && /waterway|waterway_lines/.test(descriptor)) {
-      map.setPaintProperty(layer.id, 'line-color', '#3d8199');
+      map.setPaintProperty(layer.id, 'line-color', '#38bdf8');
+      map.setPaintProperty(layer.id, 'line-opacity', 0.75);
+    }
+    if (layer.type === 'line' && (sourceLayer === 'transportation' || /(transportation|highway|railway)/.test(descriptor))) {
+      if (id.includes('casing')) {
+        map.setPaintProperty(layer.id, 'line-color', 'rgba(7, 20, 29, 0.95)');
+      } else if (id.includes('motorway') || id.includes('trunk')) {
+        map.setPaintProperty(layer.id, 'line-color', '#f1f5f9');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.95);
+      } else if (id.includes('major')) {
+        map.setPaintProperty(layer.id, 'line-color', '#cbd5e1');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.9);
+      } else {
+        map.setPaintProperty(layer.id, 'line-color', '#94a3b8');
+        map.setPaintProperty(layer.id, 'line-opacity', 0.85);
+      }
     }
   });
 }
@@ -720,16 +858,51 @@ const MapLibreAtlasPrototype = ({
     setInternalRegionalHint(val);
     onSelectRegionalHintRef.current?.(val);
   }, []);
-  const [hoveredPolity, setHoveredPolity] = useState(null);
+  const hoveredPolityRef = useRef(null);
+  const [hoveredPolity, setHoveredPolityState] = useState(null);
+  const setHoveredPolity = useCallback((val) => {
+    hoveredPolityRef.current = val;
+    setHoveredPolityState(val);
+  }, []);
+
   const hoveredEventRef = useRef(null);
   const [hoveredEvent, setHoveredEventState] = useState(null);
   const setHoveredEvent = useCallback((val) => {
     hoveredEventRef.current = val;
     setHoveredEventState(val);
   }, []);
-  const [hoveredCluster, setHoveredCluster] = useState(null);
-  const [hoveredCity, setHoveredCity] = useState(null);
-  const [hoveredConnection, setHoveredConnection] = useState(null);
+
+  const hoveredClusterRef = useRef(null);
+  const [hoveredCluster, setHoveredClusterState] = useState(null);
+  const setHoveredCluster = useCallback((val) => {
+    hoveredClusterRef.current = val;
+    setHoveredClusterState(val);
+  }, []);
+
+  const hoveredCityRef = useRef(null);
+  const [hoveredCity, setHoveredCityState] = useState(null);
+  const setHoveredCity = useCallback((val) => {
+    hoveredCityRef.current = val;
+    setHoveredCityState(val);
+  }, []);
+
+  const hoveredConnectionRef = useRef(null);
+  const [hoveredConnection, setHoveredConnectionState] = useState(null);
+  const setHoveredConnection = useCallback((val) => {
+    hoveredConnectionRef.current = val;
+    setHoveredConnectionState(val);
+  }, []);
+
+  const isOverHoverCardRef = useRef(false);
+
+  const clearAllTransientHovers = useCallback(() => {
+    if (hoveredCityRef.current) setHoveredCity(null);
+    if (hoveredEventRef.current) setHoveredEvent(null);
+    if (hoveredClusterRef.current) setHoveredCluster(null);
+    if (hoveredConnectionRef.current) setHoveredConnection(null);
+    if (hoveredPolityRef.current) setHoveredPolity(null);
+  }, [setHoveredCity, setHoveredEvent, setHoveredCluster, setHoveredConnection, setHoveredPolity]);
+
   const [selectedConnection, setSelectedConnection] = useState(null);
   const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 });
   const [viewport, setViewport] = useState({ longitude: 21, latitude: 34, zoom: 1.7 });
@@ -780,8 +953,8 @@ const MapLibreAtlasPrototype = ({
     clearFeatureStates(map, hoveredIdsRef.current, 'hover');
     hoveredIdsRef.current = [];
     hoveredGroupRef.current = null;
-    setHoveredPolity(null);
-  }, []);
+    clearAllTransientHovers();
+  }, [clearAllTransientHovers]);
 
   const clearSelectedState = useCallback((map = mapRef.current) => {
     clearFeatureStates(map, selectedIdsRef.current, 'selected');
@@ -789,7 +962,28 @@ const MapLibreAtlasPrototype = ({
     setSelectedPolity(null);
     setSelectedConnection(null);
     setHoveredConnection(null);
-  }, [setSelectedPolity]);
+  }, [setSelectedPolity, setHoveredConnection]);
+
+  // Clear any open transient hover cards when selected year changes
+  useEffect(() => {
+    clearAllTransientHovers();
+  }, [selectedYear, clearAllTransientHovers]);
+
+  // Global Escape key dismisses any stuck hover cards, tooltips or overlays
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        clearAllTransientHovers();
+        setSelectedMapEvent(null);
+        setSelectedConnection(null);
+        clearSelectedState();
+        setRegionalHint(null);
+        setRegionalHintCoords(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [clearAllTransientHovers, clearSelectedState, setRegionalHint]);
 
   useEffect(() => {
     if (!selectedPolity && selectedIdsRef.current.length) {
@@ -873,9 +1067,7 @@ const MapLibreAtlasPrototype = ({
         const city = getCityById(cityId);
         if (city) {
           clearHoverState(map);
-          setHoveredCity(null);
-          setHoveredEvent(null);
-          setHoveredCluster(null);
+          clearAllTransientHovers();
           onSelectCityRef.current?.(city);
         }
       };
@@ -886,10 +1078,8 @@ const MapLibreAtlasPrototype = ({
         const record = eventLookupRef.current.get(String(feature.properties?.eventId));
         if (!record) return;
         clearHoverState(map);
+        clearAllTransientHovers();
         clearSelectedState(map);
-        setHoveredEvent(null);
-        setHoveredCity(null);
-        setHoveredCluster(null);
         setRegionalHint(null);
         setRegionalHintCoords(null);
         setSelectedMapEvent(record);
@@ -904,7 +1094,7 @@ const MapLibreAtlasPrototype = ({
         if (!feature) return;
         setRegionalHint(null);
         setRegionalHintCoords(null);
-        setHoveredCluster(null);
+        clearAllTransientHovers();
         const clusterId = feature.properties?.cluster_id;
         const source = map.getSource('mira-events');
         if (!source || typeof source.getClusterExpansionZoom !== 'function') return;
@@ -947,7 +1137,7 @@ const MapLibreAtlasPrototype = ({
         setRegionalHint(null);
         setRegionalHintCoords(null);
         clearHoverState(map);
-        setHoveredPolity(null);
+        clearAllTransientHovers();
         clearFeatureStates(map, selectedIdsRef.current, 'selected');
         const properties = chosenFeature.properties || {};
         const group = String(properties.__miraPolityKey || properties.SeshatID || properties.Name || 'unknown');
@@ -971,6 +1161,7 @@ const MapLibreAtlasPrototype = ({
       };
 
       const handleBackgroundClick = (event) => {
+        clearAllTransientHovers();
         const hits = map.queryRenderedFeatures(event.point, { layers: ['mira-political-fill'] });
         if (hits.length > 0) return;
         const anyMarkerHits = map.queryRenderedFeatures(
@@ -986,11 +1177,7 @@ const MapLibreAtlasPrototype = ({
 
         clearSelectedState(map);
         setSelectedMapEvent(null);
-        setHoveredEvent(null);
-        setHoveredCity(null);
-        setHoveredCluster(null);
         setSelectedConnection(null);
-        setHoveredConnection(null);
 
         const { lng, lat } = event.lngLat;
         const isGreenland = isGreenlandCoordinate(lng, lat);
@@ -1163,10 +1350,10 @@ const MapLibreAtlasPrototype = ({
         }
 
         // Clear marker/connection hovers if cursor moved to empty area
-        if (hoveredCity) setHoveredCity(null);
+        if (hoveredCityRef.current) setHoveredCity(null);
         if (hoveredEventRef.current) setHoveredEvent(null);
-        if (hoveredCluster) setHoveredCluster(null);
-        if (hoveredConnection) setHoveredConnection(null);
+        if (hoveredClusterRef.current) setHoveredCluster(null);
+        if (hoveredConnectionRef.current) setHoveredConnection(null);
 
         // 5. Check Polities
         if (selectedPolity) {
@@ -1212,16 +1399,24 @@ const MapLibreAtlasPrototype = ({
       };
 
       const handleGlobalMouseOut = () => {
+        if (isOverHoverCardRef.current) return;
         clearHoverState(map);
-        setHoveredCity(null);
-        setHoveredEvent(null);
-        setHoveredCluster(null);
-        setHoveredConnection(null);
+        clearAllTransientHovers();
+        map.getCanvas().style.cursor = '';
+      };
+
+      const handleMapNavigationStart = () => {
+        clearAllTransientHovers();
         map.getCanvas().style.cursor = '';
       };
 
       map.on('mousemove', handleGlobalMouseMove);
       map.on('mouseout', handleGlobalMouseOut);
+      map.on('movestart', handleMapNavigationStart);
+      map.on('dragstart', handleMapNavigationStart);
+      map.on('zoomstart', handleMapNavigationStart);
+      map.on('rotatestart', handleMapNavigationStart);
+      map.on('pitchstart', handleMapNavigationStart);
       if (map.getLayer('mira-city-points')) map.on('click', 'mira-city-points', handleCityClick);
       if (map.getLayer('mira-city-labels')) map.on('click', 'mira-city-labels', handleCityClick);
       if (map.getLayer('mira-event-points')) map.on('click', 'mira-event-points', handleEventClick);
@@ -1235,6 +1430,11 @@ const MapLibreAtlasPrototype = ({
       layerEventCleanupRef.current = () => {
         map.off('mousemove', handleGlobalMouseMove);
         map.off('mouseout', handleGlobalMouseOut);
+        map.off('movestart', handleMapNavigationStart);
+        map.off('dragstart', handleMapNavigationStart);
+        map.off('zoomstart', handleMapNavigationStart);
+        map.off('rotatestart', handleMapNavigationStart);
+        map.off('pitchstart', handleMapNavigationStart);
         if (map.getLayer('mira-city-points')) map.off('click', 'mira-city-points', handleCityClick);
         if (map.getLayer('mira-city-labels')) map.off('click', 'mira-city-labels', handleCityClick);
         if (map.getLayer('mira-event-points')) map.off('click', 'mira-event-points', handleEventClick);
@@ -1664,8 +1864,22 @@ const MapLibreAtlasPrototype = ({
             left: Math.min(Math.max(16, (hoveredEvent.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
             top: Math.min(Math.max(64, (hoveredEvent.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 360),
           }}
-          role="status"
+          role="dialog"
+          aria-label={hoveredEvent.title}
+          onMouseEnter={() => { isOverHoverCardRef.current = true; }}
+          onMouseLeave={() => { isOverHoverCardRef.current = false; }}
         >
+          <button
+            type="button"
+            className="maplibre-prototype__hover-card-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setHoveredEvent(null);
+            }}
+            aria-label="Закрыть предпросмотр"
+          >
+            <X size={13} />
+          </button>
           {hoveredEvent.imageUrl && !brokenHoverImages.has(hoveredEvent.imageUrl) ? (
             <div className="maplibre-prototype__event-hover-photo-wrap">
               <img
@@ -1704,7 +1918,18 @@ const MapLibreAtlasPrototype = ({
               </div>
             </div>
           )}
-          <span className="maplibre-prototype__event-hover-hint">Нажмите на маркер для статьи</span>
+          <button
+            type="button"
+            className="maplibre-prototype__event-hover-hint-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedMapEvent(hoveredEvent);
+              onSelectEventRef.current?.(hoveredEvent);
+              setHoveredEvent(null);
+            }}
+          >
+            Подробнее о событии →
+          </button>
         </div>
       )}
 
@@ -1715,8 +1940,22 @@ const MapLibreAtlasPrototype = ({
             left: Math.min(Math.max(16, (hoveredCluster.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
             top: Math.min(Math.max(64, (hoveredCluster.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 340),
           }}
-          role="status"
+          role="dialog"
+          aria-label={`Кластер: ${hoveredCluster.count} событий`}
+          onMouseEnter={() => { isOverHoverCardRef.current = true; }}
+          onMouseLeave={() => { isOverHoverCardRef.current = false; }}
         >
+          <button
+            type="button"
+            className="maplibre-prototype__hover-card-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setHoveredCluster(null);
+            }}
+            aria-label="Закрыть предпросмотр"
+          >
+            <X size={13} />
+          </button>
           <div className="maplibre-prototype__cluster-hover-header">
             <span className="maplibre-prototype__cluster-hover-badge">
               <span className="maplibre-prototype__cluster-hover-dot" />
@@ -1757,8 +1996,22 @@ const MapLibreAtlasPrototype = ({
             left: Math.min(Math.max(16, (hoveredCity.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
             top: Math.min(Math.max(64, (hoveredCity.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 360),
           }}
-          role="status"
+          role="dialog"
+          aria-label={`Город ${hoveredCity.name}`}
+          onMouseEnter={() => { isOverHoverCardRef.current = true; }}
+          onMouseLeave={() => { isOverHoverCardRef.current = false; }}
         >
+          <button
+            type="button"
+            className="maplibre-prototype__hover-card-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setHoveredCity(null);
+            }}
+            aria-label="Закрыть предпросмотр"
+          >
+            <X size={13} />
+          </button>
           {hoveredCity.archivalImages?.[0] && !brokenHoverImages.has(hoveredCity.archivalImages[0].url) ? (
             <div className="maplibre-prototype__city-hover-photo-wrap">
               <img
@@ -1794,9 +2047,17 @@ const MapLibreAtlasPrototype = ({
               <span>⏳ Осн. {formatHistoricalYear(hoveredCity.foundingYear)}</span>
             )}
           </div>
-          <span className="maplibre-prototype__city-hover-hint">
+          <button
+            type="button"
+            className="maplibre-prototype__city-hover-hint-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectCityRef.current?.(hoveredCity);
+              setHoveredCity(null);
+            }}
+          >
             Нажмите для досье города, этимологии и фото →
-          </span>
+          </button>
         </div>
       )}
 
@@ -1812,6 +2073,8 @@ const MapLibreAtlasPrototype = ({
             } : undefined}
             role="dialog"
             aria-label="Историческая связь событий"
+            onMouseEnter={() => { isOverHoverCardRef.current = true; }}
+            onMouseLeave={() => { isOverHoverCardRef.current = false; }}
           >
             <div className="maplibre-prototype__connection-header">
               <span className="maplibre-prototype__connection-badge">
@@ -1822,16 +2085,17 @@ const MapLibreAtlasPrototype = ({
                   {conn.yearsSpan === 0 ? 'Синхронно' : `Интервал: ${conn.yearsSpan} лет`}
                 </span>
               )}
-              {isSelected && (
-                <button
-                  type="button"
-                  className="maplibre-prototype__connection-close"
-                  onClick={() => setSelectedConnection(null)}
-                  aria-label="Закрыть"
-                >
-                  <X size={14} />
-                </button>
-              )}
+              <button
+                type="button"
+                className="maplibre-prototype__connection-close"
+                onClick={() => {
+                  if (isSelected) setSelectedConnection(null);
+                  else setHoveredConnection(null);
+                }}
+                aria-label="Закрыть"
+              >
+                <X size={14} />
+              </button>
             </div>
 
             <div className="maplibre-prototype__connection-events">
