@@ -27,7 +27,7 @@ import { examHistoricalEvents } from './data/examHistoricalEvents';
 import { modernAndGlobalEventsSupplement } from './data/modernAndGlobalEventsSupplement';
 import { globalTwentiethCenturySupplement } from './data/globalTwentiethCenturySupplement';
 import { historicalConnectionsSupplement } from './data/historicalConnectionsSupplement';
-import { russiaTimelineEncyclopedia } from './data/russiaTimelineEncyclopedia';
+import { russiaEurasiaMasterEncyclopedia } from './data/russia';
 import { normalizeLegacyEvents } from './data/legacyEventCorrections';
 import { eventMatchesCategory, getEventCategoryIds, historicalCategories } from './data/historicalTaxonomy';
 import { formatHistoricalYear, getHistoricalTemporalWindow, timelineMaxYear, timelineMinYear } from './data/timelinePeriods';
@@ -85,7 +85,7 @@ const allHistoricalEvents = [
   ...modernAndGlobalEventsSupplement,
   ...globalTwentiethCenturySupplement,
   ...historicalConnectionsSupplement,
-  ...russiaTimelineEncyclopedia,
+  ...russiaEurasiaMasterEncyclopedia,
 ];
 const getHistoricalWindow = (year) => getHistoricalTemporalWindow(year);
 
@@ -525,11 +525,38 @@ function App() {
 
   const handleFocusCity = useCallback((city) => {
     if (!city) return;
-    const year = Number.isFinite(city.foundingYear) ? city.foundingYear : selectedYear;
+    let center = null;
+    if (Array.isArray(city) && city.length >= 2) {
+      center = [Number(city[0]), Number(city[1])];
+    } else if (Array.isArray(city.center) && city.center.length >= 2) {
+      center = [Number(city.center[0]), Number(city.center[1])];
+    } else if (Array.isArray(city.coordinates) && city.coordinates.length >= 2) {
+      center = [Number(city.coordinates[0]), Number(city.coordinates[1])];
+    } else if (Array.isArray(city.coords) && city.coords.length >= 2) {
+      center = [Number(city.coords[0]), Number(city.coords[1])];
+    } else if (Number.isFinite(Number(city.longitude)) && Number.isFinite(Number(city.latitude))) {
+      center = [Number(city.longitude), Number(city.latitude)];
+    } else if (Number.isFinite(Number(city.lng)) && Number.isFinite(Number(city.lat))) {
+      center = [Number(city.lng), Number(city.lat)];
+    }
+
+    if (!center || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) {
+      console.warn('[handleFocusCity] Cannot determine valid coordinates from city object:', city);
+      return;
+    }
+
+    const year = Number.isFinite(city.year)
+      ? city.year
+      : Number.isFinite(city.foundingYear)
+        ? (city.foundingYear > -100 ? city.foundingYear : -30)
+        : selectedYear;
+
+    const zoom = Number.isFinite(city.zoom) ? city.zoom : 11.2;
+
     setSelectedYear(year);
     useAtlasStore.getState().setFocusedLocation({
-      center: [city.longitude, city.latitude],
-      zoom: 11.2,
+      center,
+      zoom,
       year,
     });
   }, [selectedYear]);

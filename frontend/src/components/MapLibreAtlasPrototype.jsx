@@ -35,10 +35,30 @@ const boundaryDataCache = new Map();
 const boundaryRequests = new Map();
 const MAX_BOUNDARY_SHARDS_IN_CACHE = 2;
 
+function isValidLngLat(coords) {
+  if (!coords) return false;
+  if (Array.isArray(coords)) {
+    return coords.length >= 2 && Number.isFinite(Number(coords[0])) && Number.isFinite(Number(coords[1]));
+  }
+  if (typeof coords === 'object') {
+    const lng = Number(coords.lng ?? coords.longitude);
+    const lat = Number(coords.lat ?? coords.latitude);
+    return Number.isFinite(lng) && Number.isFinite(lat);
+  }
+  return false;
+}
+
 function animateCamera(map, options) {
   if (!map) return;
+  const { duration = 1100, curve = 1.42, speed = 1.08, ...camera } = options || {};
+  if (camera.center !== undefined && !isValidLngLat(camera.center)) {
+    console.warn('[MapLibreAtlasPrototype] animateCamera ignored call with invalid center coordinates:', camera.center);
+    return;
+  }
+  if (camera.zoom !== undefined && !Number.isFinite(Number(camera.zoom))) {
+    delete camera.zoom;
+  }
   map.stop();
-  const { duration = 1100, curve = 1.42, speed = 1.08, ...camera } = options;
   const reduceMotion = typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1084,9 +1104,13 @@ const MapLibreAtlasPrototype = ({
         setRegionalHintCoords(null);
         setSelectedMapEvent(record);
         onSelectEventRef.current?.(record);
-        const isRomeCityEvent = Math.abs(record.longitude - ROME_CENTER[0]) < 1.7 && Math.abs(record.latitude - ROME_CENTER[1]) < 1.15;
-        const zoom = isRomeCityEvent ? Math.max(map.getZoom(), 11.2) : Math.max(4.7, Math.min(map.getZoom(), 7.2));
-        animateCamera(map, { center: [record.longitude, record.latitude], zoom, duration: isRomeCityEvent ? 1250 : 1050, curve: 1.38, offset: [0, -70] });
+        const eventLng = Number(record.longitude ?? record.coordinates?.[0]);
+        const eventLat = Number(record.latitude ?? record.coordinates?.[1]);
+        if (Number.isFinite(eventLng) && Number.isFinite(eventLat)) {
+          const isRomeCityEvent = Math.abs(eventLng - ROME_CENTER[0]) < 1.7 && Math.abs(eventLat - ROME_CENTER[1]) < 1.15;
+          const zoom = isRomeCityEvent ? Math.max(map.getZoom(), 11.2) : Math.max(4.7, Math.min(map.getZoom(), 7.2));
+          animateCamera(map, { center: [eventLng, eventLat], zoom, duration: isRomeCityEvent ? 1250 : 1050, curve: 1.38, offset: [0, -70] });
+        }
       };
 
       const handleClusterClick = (event) => {
@@ -1099,7 +1123,9 @@ const MapLibreAtlasPrototype = ({
         const source = map.getSource('mira-events');
         if (!source || typeof source.getClusterExpansionZoom !== 'function') return;
         source.getClusterExpansionZoom(clusterId, (error, zoom) => {
-          if (!error && Number.isFinite(zoom)) animateCamera(map, { center: feature.geometry.coordinates, zoom: Math.min(zoom + 0.35, 11), duration: 720, curve: 1.25 });
+          if (!error && Number.isFinite(zoom) && isValidLngLat(feature.geometry?.coordinates)) {
+            animateCamera(map, { center: feature.geometry.coordinates, zoom: Math.min(zoom + 0.35, 11), duration: 720, curve: 1.25 });
+          }
         });
       };
 
@@ -1698,7 +1724,15 @@ const MapLibreAtlasPrototype = ({
     if (Number.isFinite(year) && year !== selectedYearRef.current) {
       onYearChange(year);
     }
-    if (!center || !Array.isArray(center)) return;
+    if (!center || !Array.isArray(center) || center.length < 2) return;
+    const lng = Number(center[0]);
+    const lat = Number(center[1]);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
+      console.warn('[MapLibreAtlasPrototype] Ignored focusedLocation with invalid coordinates:', center);
+      return;
+    }
+    const safeCenter = [lng, lat];
+    const safeZoom = Number.isFinite(Number(zoom)) ? Number(zoom) : 6.5;
 
     cameraCommandIdRef.current += 1;
     const commandId = cameraCommandIdRef.current;
@@ -1706,8 +1740,8 @@ const MapLibreAtlasPrototype = ({
       const map = mapRef.current;
       if (!map) return;
       animateCamera(map, {
-        center,
-        zoom,
+        center: safeCenter,
+        zoom: safeZoom,
         duration: 1350,
         curve: 1.4,
       });

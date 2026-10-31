@@ -312,7 +312,11 @@ export default function CityHistoryModal({
               className="city-modal-action-btn city-modal-action-btn--primary"
               onClick={() => {
                 onFocusCity({
+                  ...city,
                   center: city.coordinates,
+                  coordinates: city.coordinates,
+                  longitude: Array.isArray(city.coordinates) ? city.coordinates[0] : undefined,
+                  latitude: Array.isArray(city.coordinates) ? city.coordinates[1] : undefined,
                   zoom: city.zoom || 11.2,
                   year: city.foundingYear > -100 ? city.foundingYear : -30,
                 });

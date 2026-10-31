@@ -2,10 +2,30 @@
  * Camera animation and style preservation hook for MapLibre GL JS
  */
 
+function isValidLngLat(coords) {
+  if (!coords) return false;
+  if (Array.isArray(coords)) {
+    return coords.length >= 2 && Number.isFinite(Number(coords[0])) && Number.isFinite(Number(coords[1]));
+  }
+  if (typeof coords === 'object') {
+    const lng = Number(coords.lng ?? coords.longitude);
+    const lat = Number(coords.lat ?? coords.latitude);
+    return Number.isFinite(lng) && Number.isFinite(lat);
+  }
+  return false;
+}
+
 export function animateCamera(map, options = {}) {
   if (!map) return;
+  const { duration = 1100, curve = 1.42, speed = 1.08, ...camera } = options || {};
+  if (camera.center !== undefined && !isValidLngLat(camera.center)) {
+    console.warn('[useMapCamera] animateCamera ignored call with invalid center coordinates:', camera.center);
+    return;
+  }
+  if (camera.zoom !== undefined && !Number.isFinite(Number(camera.zoom))) {
+    delete camera.zoom;
+  }
   map.stop();
-  const { duration = 1100, curve = 1.42, speed = 1.08, ...camera } = options;
   const reduceMotion =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&

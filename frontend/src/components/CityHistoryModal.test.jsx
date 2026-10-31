@@ -59,4 +59,63 @@ describe("CityHistoryModal component", () => {
       expect(html).toContain(city.country);
     });
   });
+
+  test("does not render 'Показать на глобусе' button when onFocusCity is not provided", () => {
+    const html = renderToString(
+      <CityHistoryModal city={romeCity} isOpen={true} onClose={() => {}} />
+    );
+    expect(html).not.toContain("Показать на глобусе");
+  });
+});
+
+describe("animateCamera coordinate safety", () => {
+  let mockMap;
+
+  beforeEach(() => {
+    mockMap = {
+      stop: jest.fn(),
+      flyTo: jest.fn(),
+      jumpTo: jest.fn(),
+    };
+  });
+
+  test("rejects NaN coordinates and prevents Invalid LngLat (NaN, NaN) crash", () => {
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(() => {
+      // Direct require to test the hook implementation
+      const { animateCamera } = require("../hooks/useMapCamera");
+      animateCamera(mockMap, { center: [NaN, NaN], zoom: 10 });
+    }).not.toThrow();
+
+    expect(mockMap.flyTo).not.toHaveBeenCalled();
+    expect(mockMap.jumpTo).not.toHaveBeenCalled();
+
+    warnSpy.mockRestore();
+  });
+
+  test("rejects [undefined, undefined] coordinates without throwing", () => {
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { animateCamera } = require("../hooks/useMapCamera");
+    animateCamera(mockMap, { center: [undefined, undefined], zoom: 10 });
+
+    expect(mockMap.flyTo).not.toHaveBeenCalled();
+    expect(mockMap.jumpTo).not.toHaveBeenCalled();
+
+    warnSpy.mockRestore();
+  });
+
+  test("invokes flyTo when coordinates are valid finite numbers", () => {
+    const { animateCamera } = require("../hooks/useMapCamera");
+    animateCamera(mockMap, { center: [12.4964, 41.9028], zoom: 11.2 });
+
+    expect(mockMap.stop).toHaveBeenCalled();
+    expect(mockMap.flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        center: [12.4964, 41.9028],
+        zoom: 11.2,
+      })
+    );
+  });
 });
