@@ -14,6 +14,7 @@ import { buildEventConnectionsGeoJson } from '../data/eventGeodesicArcs';
 import { getHistoricalConnectionNarrative } from '../data/eventConnectionNarratives';
 import { eventFeatureCollection, ensureEventMarkerImages } from '../data/eventMarkers';
 import { getCitiesFeatureCollection, getCityById } from '../data/historicalCitiesData';
+import { getHistoricalTerritoriesFeatureCollection } from '../data/historicalTerritoriesData';
 import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../data/spatialCountryClassifier';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
@@ -547,6 +548,57 @@ function installPrototypeLayers(map) {
     });
   }
 
+  if (!map.getSource('mira-historical-territories')) {
+    map.addSource('mira-historical-territories', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+
+  if (!map.getLayer('mira-historical-territory-labels')) {
+    map.addLayer({
+      id: 'mira-historical-territory-labels',
+      type: 'symbol',
+      source: 'mira-historical-territories',
+      minzoom: 2.0,
+      maxzoom: 8.5,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Bold', 'Noto Sans Regular'],
+        'text-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          2, 10.5,
+          4, 13.5,
+          6, 16.5,
+          8, 19,
+        ],
+        'text-letter-spacing': 0.16,
+        'text-max-width': 14,
+        'text-transform': 'uppercase',
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+        'text-padding': 12,
+      },
+      paint: {
+        'text-color': ['coalesce', ['get', 'color'], '#fef08a'],
+        'text-halo-color': ['coalesce', ['get', 'haloColor'], 'rgba(10, 15, 26, 0.95)'],
+        'text-halo-width': 2.2,
+        'text-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          2, 0.85,
+          4, 0.95,
+          7, 0.75,
+          8, 0.2,
+          8.5, 0,
+        ],
+      },
+    });
+  }
+
   if (!map.getSource('mira-cities')) {
     map.addSource('mira-cities', {
       type: 'geojson',
@@ -559,6 +611,7 @@ function installPrototypeLayers(map) {
       id: 'mira-city-points',
       type: 'symbol',
       source: 'mira-cities',
+      filter: ['==', ['get', 'isFounded'], true],
       layout: {
         'icon-image': 'mira-city-beacon',
         'icon-size': [
@@ -582,6 +635,7 @@ function installPrototypeLayers(map) {
       id: 'mira-city-labels',
       type: 'symbol',
       source: 'mira-cities',
+      filter: ['==', ['get', 'isFounded'], true],
       minzoom: 3.0,
       layout: {
         'text-field': ['get', 'name'],
@@ -613,12 +667,18 @@ function addHistoricalBasemapDateFilter(map, year, filterCache) {
 
 function setModernContextVisibility(map, year, stylePropertyCache) {
   if (!map.getStyle()) return;
-  const showModernDetail = Number(year) >= 1750;
+  const numYear = Number(year);
+  const showModernDetail = Number.isFinite(numYear) && numYear >= 1750;
+  const showModernPlacesAndBoundaries = Number.isFinite(numYear) && numYear >= 1991;
+
   (map.getStyle().layers || []).forEach((layer) => {
     if (layer.source !== 'openmaptiles') return;
     const key = `${layer.id}`;
     const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
     const isTransportSymbol = /(transportation_name|highway_name|road_oneway|aeroway)/i.test(descriptor);
+    const isModernPlaceSymbol = layer.type === 'symbol' && /(place_city|place_town|place_village|place_suburb|place_other|place_state|place_country)/i.test(descriptor);
+    const isModernBoundary = /(boundary_country|boundary_state|boundary|admin)/i.test(descriptor);
+
     if (layer.type === 'symbol' && isTransportSymbol) {
       if (!stylePropertyCache.has(`${key}:visibility`)) {
         stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
@@ -626,12 +686,29 @@ function setModernContextVisibility(map, year, stylePropertyCache) {
       const originalVisibility = stylePropertyCache.get(`${key}:visibility`);
       map.setLayoutProperty(layer.id, 'visibility', showModernDetail ? originalVisibility : 'none');
     }
-    if (layer.type === 'line' && /(transportation|highway|railway|boundary|admin)/.test(descriptor)) {
+
+    if (isModernPlaceSymbol || (layer.type === 'symbol' && isModernBoundary)) {
+      if (!stylePropertyCache.has(`${key}:visibility`)) {
+        stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
+      }
+      const originalVisibility = stylePropertyCache.get(`${key}:visibility`);
+      map.setLayoutProperty(layer.id, 'visibility', showModernPlacesAndBoundaries ? originalVisibility : 'none');
+    }
+
+    if (layer.type === 'line' && /(transportation|highway|railway)/.test(descriptor)) {
       if (!stylePropertyCache.has(`${key}:line-opacity`)) {
         stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
       }
       const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
       map.setPaintProperty(layer.id, 'line-opacity', showModernDetail ? originalOpacity : 0.08);
+    }
+
+    if (layer.type === 'line' && isModernBoundary) {
+      if (!stylePropertyCache.has(`${key}:line-opacity`)) {
+        stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
+      }
+      const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
+      map.setPaintProperty(layer.id, 'line-opacity', showModernPlacesAndBoundaries ? originalOpacity : 0.0);
     }
   });
 }
@@ -1495,7 +1572,7 @@ const MapLibreAtlasPrototype = ({
           modernVisibilityRef.current = null;
         } else {
           setModernContextVisibility(map, selectedYearRef.current, modernStylePropertiesRef.current);
-          modernVisibilityRef.current = Number(selectedYearRef.current) >= 1750;
+          modernVisibilityRef.current = `${Number(selectedYearRef.current) >= 1750}:${Number(selectedYearRef.current) >= 1991}`;
         }
         setMapError('');
         setMapReady(true);
@@ -1544,7 +1621,7 @@ const MapLibreAtlasPrototype = ({
     if (!map) return;
     if (baseStyle === 'ohm') addHistoricalBasemapDateFilter(map, selectedYear, baseOHMFiltersRef.current);
     else {
-      const nextModernVisibility = Number(selectedYear) >= 1750;
+      const nextModernVisibility = `${Number(selectedYear) >= 1750}:${Number(selectedYear) >= 1991}`;
       if (modernVisibilityRef.current !== nextModernVisibility) {
         setModernContextVisibility(map, selectedYear, modernStylePropertiesRef.current);
         modernVisibilityRef.current = nextModernVisibility;
@@ -1575,10 +1652,14 @@ const MapLibreAtlasPrototype = ({
   useEffect(() => {
     if (!mapReady) return;
     const map = mapRef.current;
-    const source = map?.getSource('mira-cities');
-    if (!source) return;
-    const citiesGeoJson = getCitiesFeatureCollection(selectedYear);
-    source.setData(citiesGeoJson);
+    const citiesSource = map?.getSource('mira-cities');
+    if (citiesSource) {
+      citiesSource.setData(getCitiesFeatureCollection(selectedYear));
+    }
+    const terrSource = map?.getSource('mira-historical-territories');
+    if (terrSource) {
+      terrSource.setData(getHistoricalTerritoriesFeatureCollection(selectedYear));
+    }
   }, [mapReady, selectedYear, styleRevision]);
 
   useEffect(() => {
@@ -1624,7 +1705,7 @@ const MapLibreAtlasPrototype = ({
     if (!mapReady) return;
     const map = mapRef.current;
     if (!map) return;
-    ['mira-political-fill', 'mira-political-outline'].forEach((id) => {
+    ['mira-political-fill', 'mira-political-outline', 'mira-historical-territory-labels'].forEach((id) => {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', boundariesVisible ? 'visible' : 'none');
     });
     ['mira-event-points', 'mira-event-labels'].forEach((id) => {

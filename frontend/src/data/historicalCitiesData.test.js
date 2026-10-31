@@ -3,6 +3,7 @@ import {
   getCitiesFeatureCollection,
   getCityById,
   getCitiesForYear,
+  getHistoricalCityName,
 } from './historicalCitiesData';
 
 describe('historicalCitiesData', () => {
@@ -75,5 +76,55 @@ describe('historicalCitiesData', () => {
     expect(classicalCities.length).toBeGreaterThan(10);
     expect(classicalCities.some((c) => c.id === 'rome')).toBe(true);
     expect(classicalCities.some((c) => c.id === 'pompeii')).toBe(true);
+  });
+
+  test('getHistoricalCityName returns epoch-calibrated authentic historical names', () => {
+    const kerch = getCityById('kerch');
+    expect(getHistoricalCityName(kerch, -400)).toBe('Пантикапей');
+    expect(getHistoricalCityName(kerch, 971)).toBe('Корчев');
+    expect(getHistoricalCityName(kerch, 1350)).toBe('Черкио (Воспоро)');
+    expect(getHistoricalCityName(kerch, 2026)).toBe('Керчь');
+
+    const volgograd = getCityById('volgograd');
+    expect(getHistoricalCityName(volgograd, 1700)).toBe('Царицын');
+    expect(getHistoricalCityName(volgograd, 1943)).toBe('Сталинград');
+    expect(getHistoricalCityName(volgograd, 2020)).toBe('Волгоград');
+
+    const spb = getCityById('spb');
+    expect(getHistoricalCityName(spb, 1850)).toBe('Санкт-Петербург');
+    expect(getHistoricalCityName(spb, 1916)).toBe('Петроград');
+    expect(getHistoricalCityName(spb, 1945)).toBe('Ленинград');
+    expect(getHistoricalCityName(spb, 2026)).toBe('Санкт-Петербург');
+  });
+
+  test('getCitiesFeatureCollection properly handles isFounded for ancient/medieval years like 971 CE', () => {
+    const fc971 = getCitiesFeatureCollection(971);
+
+    const moscowFeat = fc971.features.find((f) => f.properties.cityId === 'moscow');
+    expect(moscowFeat.properties.isFounded).toBe(false);
+
+    const ekbFeat = fc971.features.find((f) => f.properties.cityId === 'yekaterinburg');
+    expect(ekbFeat.properties.isFounded).toBe(false);
+
+    const tomskFeat = fc971.features.find((f) => f.properties.cityId === 'tomsk');
+    expect(tomskFeat.properties.isFounded).toBe(false);
+
+    const novgFeat = fc971.features.find((f) => f.properties.cityId === 'novgorod');
+    expect(novgFeat.properties.isFounded).toBe(true);
+
+    const ladogaFeat = fc971.features.find((f) => f.properties.cityId === 'ladoga');
+    expect(ladogaFeat.properties.isFounded).toBe(true);
+
+    const itilFeat971 = fc971.features.find((f) => f.properties.cityId === 'itil');
+    // Itil was destroyed by Prince Svyatoslav in 969 CE, so by 971 CE it is no longer active
+    expect(itilFeat971.properties.isFounded).toBe(false);
+
+    const fc965 = getCitiesFeatureCollection(965);
+    const itilFeat965 = fc965.features.find((f) => f.properties.cityId === 'itil');
+    expect(itilFeat965.properties.isFounded).toBe(true);
+
+    const kerchFeat = fc971.features.find((f) => f.properties.cityId === 'kerch');
+    expect(kerchFeat.properties.isFounded).toBe(true);
+    expect(kerchFeat.properties.name).toBe('Корчев');
   });
 });
