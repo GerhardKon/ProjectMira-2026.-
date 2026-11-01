@@ -8,8 +8,10 @@ import {
   isImperialColonialHolding,
 } from "./spatialCountryClassifier.js";
 import { additionalCountryProfiles } from "./additionalCountryProfiles.js";
+import { historicalPolityProfiles } from "./historicalPolityProfiles.js";
 
 export const polityEncyclopedia = {
+  ...historicalPolityProfiles,
   elam: {
     id: "elam",
     validFrom: -3200,
@@ -375,6 +377,30 @@ const regionalContexts = {
       "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Erdene_Zuu_Monastery_2009.jpg/1280px-Erdene_Zuu_Monastery_2009.jpg",
     imageCaption: "Исторические ландшафты и памятники кочевых цивилизаций Евразии",
     imageAttribution: "Архив экспедиций / ЮНЕСКО",
+  },
+  south_asia: {
+    regionName: "Южная Азия и Индостан",
+    summary:
+      "Один из древнейших очагов мировой цивилизации (Индская долина), родина индуизма, буддизма и джайнизма, великих империй Маурьев, Гуптов и Моголов.",
+    imageUrl: null,
+    imageCaption: "Историко-культурные памятники Индостана и Южной Азии",
+    imageAttribution: "Всемирное наследие ЮНЕСКО / Южная Азия",
+  },
+  europe: {
+    regionName: "Европа",
+    summary:
+      "Европейский историко-культурный регион: средневековые королевства, соборы, торговые гильдии и центры научной мысли.",
+    imageUrl: null,
+    imageCaption: "Архитектурные памятники и исторические ландшафты Европы",
+    imageAttribution: "Всемирное наследие ЮНЕСКО / Европа",
+  },
+  eurasia: {
+    regionName: "Евразия",
+    summary:
+      "Континентальное пространство историко-культурного взаимодействия и баланса сил цивилизаций Евразии.",
+    imageUrl: null,
+    imageCaption: "Исторические ландшафты и археологическое достояние Евразии",
+    imageAttribution: "Историко-культурное наследие",
   },
 };
 
@@ -776,7 +802,9 @@ export function getPolityEncyclopediaEntry(polity, selectedYear, allEvents = [])
   if (!polity) return null;
 
   const rawName = String(polity.name || polity.Name || polity.originalName || "").trim();
-  const lowerName = rawName.toLowerCase();
+  const cleanName = rawName.replace(/^\((.+)\)$/, "$1").trim();
+  const lowerName = cleanName.toLowerCase();
+  const rawLowerName = rawName.toLowerCase();
   const seshatId = String(polity.seshatId || polity.SeshatID || "").toLowerCase();
 
   const polityFrom = Number.isFinite(polity.fromYear)
@@ -1003,9 +1031,14 @@ export function getPolityEncyclopediaEntry(polity, selectedYear, allEvents = [])
       }
     }
 
-    const isIdMatch = entry.id.toLowerCase() === lowerName;
+    const isIdMatch =
+      entry.id.toLowerCase() === lowerName ||
+      entry.id.toLowerCase() === rawLowerName;
     const isAliasMatch = entry.aliases.some(
-      (alias) => matchesAlias(lowerName, alias) || matchesAlias(seshatId, alias)
+      (alias) =>
+        matchesAlias(lowerName, alias) ||
+        matchesAlias(rawLowerName, alias) ||
+        matchesAlias(seshatId, alias)
     );
 
     if (isIdMatch || isAliasMatch) {
@@ -1049,28 +1082,70 @@ export function getPolityEncyclopediaEntry(polity, selectedYear, allEvents = [])
     ? formatHistoricalYear(fromYear) + " — " + formatHistoricalYear(toYear)
     : "Период уточняется по данным источников";
 
-  let regionalKey = "middle_east";
-  if (/syria|damascus|palmyra|lebanon|jordan|israel|palestine|iraq|baghdad|iran|persia|arab|yemen|oman|emirates|dubai|kuwait|qatar|bahrain/i.test(lowerName)) {
-    regionalKey = "middle_east";
-  } else if (/afghan|kazakh|uzbek|turkmen|kyrgyz|tajik|mongol|steppe|horde|scythian|saka|turk|hun/i.test(lowerName)) {
-    regionalKey = "central_asia";
-  } else if (/china|han|tang|song|ming|qing|japan|korea|yamato|taiwan|vietnam|thai/i.test(lowerName)) {
-    regionalKey = "east_asia";
-  } else if (/india|pakistan|bangladesh|sri lanka|nepal/i.test(lowerName)) {
-    regionalKey = "middle_east";
-  } else if (/maya|inca|aztec|moche|nazca|andes|pueblo|hopewell|united states|america|brazil|canada|mexico|colombia|argentina|peru|chile/i.test(lowerName)) {
-    regionalKey = "americas";
-  } else if (/mali|songhai|ghana|aksum|kush|nubia|egypt|zimbabwe|congo|nigeria|south africa|algeria|morocco|tunisia|libya|ethiopia|kenya/i.test(lowerName)) {
-    regionalKey = "africa";
-  } else if (/sumer|elam|babylon|uruk|ur|lagash|assyria|mesopotamia/i.test(lowerName)) {
-    regionalKey = "mesopotamia";
-  } else if (/rome|roma|italy|greece|athen|spart|byzant/i.test(lowerName)) {
-    regionalKey = "mediterranean";
-  } else {
-    regionalKey = "mediterranean";
+  let regionalKey = null;
+
+  // Primary: Spatial coordinates check
+  if (coords && Number.isFinite(coords[0]) && Number.isFinite(coords[1])) {
+    const lng = coords[0];
+    const lat = coords[1];
+    if (lng >= -170 && lng <= -30) {
+      regionalKey = "americas";
+    } else if (lat < 20 && lng >= -20 && lng <= 55) {
+      regionalKey = "africa";
+    } else if (lat >= 20 && lat <= 37 && lng >= -18 && lng <= 35) {
+      regionalKey = "africa"; // North Africa / Maghreb
+    } else if (lng >= 68 && lng <= 100 && lat >= 5 && lat <= 36) {
+      regionalKey = "south_asia";
+    } else if (lng >= 95 && lng <= 145 && lat >= 15 && lat <= 50) {
+      regionalKey = "east_asia";
+    } else if (lng >= 35 && lng <= 140 && lat >= 35 && lat <= 68) {
+      regionalKey = "central_asia"; // Central Asia, Steppes, Southern Siberia
+    } else if (lng >= 32 && lng <= 65 && lat >= 12 && lat <= 42) {
+      regionalKey = "middle_east";
+    } else if (lng >= -12 && lng <= 38 && lat >= 35 && lat <= 48) {
+      regionalKey = "mediterranean";
+    } else if (lat >= 48 && lng >= -15 && lng <= 60) {
+      regionalKey = "europe";
+    }
   }
 
-  const ctx = regionalContexts[regionalKey] || regionalContexts.middle_east;
+  // Secondary: Seshat ID prefix check
+  if (!regionalKey && seshatId) {
+    if (/^(mn_|kz_|uz_|kg_|tj_|tm_)/.test(seshatId)) regionalKey = "central_asia";
+    else if (/^(cn_|jp_|kr_|vn_|tw_)/.test(seshatId)) regionalKey = "east_asia";
+    else if (/^(in_|pk_|bd_|lk_|np_)/.test(seshatId)) regionalKey = "south_asia";
+    else if (/^(ir_|iq_|sy_|ye_|om_|jo_|il_|ps_|lb_|sa_|kw_)/.test(seshatId)) regionalKey = "middle_east";
+    else if (/^(eg_|sd_|dz_|tn_|ma_|ly_|et_|ng_|ke_|za_|ml_|gh_)/.test(seshatId)) regionalKey = "africa";
+    else if (/^(it_|gr_|es_|pt_|cy_|mt_)/.test(seshatId)) regionalKey = "mediterranean";
+    else if (/^(fr_|de_|gb_|nl_|be_|ch_|at_|dk_|se_|no_|pl_|ru_|ua_)/.test(seshatId)) regionalKey = "europe";
+    else if (/^(us_|ca_|mx_|br_|ar_|pe_|co_|cl_)/.test(seshatId)) regionalKey = "americas";
+  }
+
+  // Tertiary: Strict word boundary keyword matching
+  if (!regionalKey) {
+    const hasWord = (regex) => regex.test(lowerName) || regex.test(rawLowerName);
+    if (hasWord(/\b(china|chinese|han|tang|song|ming|qing|japan|korea|yamato|taiwan|vietnam|thai|nanyue|gojoseon|baekje|silla|goguryeo)\b/i)) {
+      regionalKey = "east_asia";
+    } else if (hasWord(/\b(india|indian|pakistan|bangladesh|sri lanka|nepal|maurya|shunga|gupta|chola|cheras|pandya|deccan|bengal|punjab)\b/i)) {
+      regionalKey = "south_asia";
+    } else if (hasWord(/\b(afghan|kazakh|uzbek|turkmen|kyrgyz|tajik|mongol|steppe|horde|scythian|saka|turk|hun|xiongnu|wusun|yuezhi|khazar|sarmat)\b/i)) {
+      regionalKey = "central_asia";
+    } else if (hasWord(/\b(syria|damascus|palmyra|lebanon|jordan|israel|palestine|iraq|baghdad|iran|persia|persian|arab|arabia|yemen|oman|dubai|kuwait|qatar|bahrain|elam|sumer|babylon|assyria|mesopotamia|parthia|seleucid|sasanian)\b/i)) {
+      regionalKey = "middle_east";
+    } else if (hasWord(/\b(mali|songhai|ghana|aksum|kush|nubia|egypt|zimbabwe|congo|nigeria|algeria|morocco|tunisia|libya|ethiopia|kenya|numidia|carthage)\b/i)) {
+      regionalKey = "africa";
+    } else if (hasWord(/\b(maya|inca|aztec|moche|nazca|andes|pueblo|hopewell|america|brazil|canada|mexico|colombia|argentina|peru|chile|zapotec|teotihuacan)\b/i)) {
+      regionalKey = "americas";
+    } else if (hasWord(/\b(rome|roma|roman|latin|italy|greece|greek|athen|spart|byzant|etrusc|macedon|sicily|corinth|rhodes|achaea)\b/i)) {
+      regionalKey = "mediterranean";
+    } else if (hasWord(/\b(france|frank|germany|england|britain|scot|ireland|spain|portugal|russia|rus|slav|poland|bohemia|austria|sweden|norway|denmark)\b/i)) {
+      regionalKey = "europe";
+    } else {
+      regionalKey = "eurasia";
+    }
+  }
+
+  const ctx = regionalContexts[regionalKey] || regionalContexts.eurasia || regionalContexts.middle_east;
 
   const matchedEvents = (allEvents || [])
     .filter((ev) => {
@@ -1080,30 +1155,30 @@ export function getPolityEncyclopediaEntry(polity, selectedYear, allEvents = [])
     })
     .slice(0, 8);
 
+  const cleanTitle = cleanName || rawName;
   const overview = isModern
-    ? `${rawName} — суверенное государство в регионе ${ctx.regionName}, субъект международного права и член ООН. Исторически территория играла заметную роль в формировании региональных торговых, культурных и геополитических путей.`
-    : `${rawName} — историческое территориально-политическое образование, зафиксированное в мировых базах данных (Cliopatria / Seshat). Территория играла заметную роль в балансе сил региона ${ctx.regionName}.`;
+    ? `${cleanTitle} — суверенное государство в регионе ${ctx.regionName}, субъект международного права и член ООН. Исторически территория играла важную роль в формировании региональных торговых, культурных и геополитических путей.`
+    : `${cleanTitle} — историческое территориально-государственное образование эпохи ${yearText}, занимавшее важное стратегическое положение в регионе ${ctx.regionName}. Территория выступала значимым узлом геополитического баланса и культурных связей своего времени.`;
 
   const historicalRole = isModern
-    ? `В новейшую историю ${rawName} прошел через ключевые этапы модернизации, формирования государственных институтов и активного взаимодействия в масштабах своего региона.`
+    ? `В новейшую историю ${cleanTitle} прошел через ключевые этапы модернизации, формирования государственных институтов и активного взаимодействия в масштабах своего региона.`
     : ctx.summary;
 
   const culturalLegacy = isModern
     ? `Памятники национальной истории и архитектуры, музейные сокровища и культурное достояние народов региона ${ctx.regionName}.`
     : "Археологические памятники, укрепленные городища, некрополи и образцы материальной культуры региона, свидетельствующие об устойчивой преемственности цивилизационных традиций.";
 
-  // For modern countries without a dedicated photo, NEVER show a foreign landmark (like Colosseum)!
+  // STRICT RULE: For synthesized/fallback polities without an authentic verified image,
+  // NEVER show a foreign landmark (such as the Roman Colosseum or Palmyra Arch)!
   // Leave imageUrl as null so PolityDetailsSheet renders the clean, dignified seal card.
-  const finalImageUrl = isModern ? null : ctx.imageUrl;
-  const finalImageCaption = isModern
-    ? `Суверенное государство · ${ctx.regionName}`
-    : `${ctx.imageCaption} · Контекст (${yearText})`;
+  const finalImageUrl = null;
+  const finalImageCaption = `${ctx.regionName} · Исторический контекст (${yearText})`;
 
   return {
     id: lowerName,
-    name: rawName,
-    nameRu: rawName,
-    originalName: polity.originalName || rawName,
+    name: cleanTitle,
+    nameRu: cleanTitle,
+    originalName: polity.originalName || cleanTitle,
     isCustomProfile: false,
     period: yearText,
     capital: isModern ? "Столица суверенного государства" : "Региональный административный центр эпохи",

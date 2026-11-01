@@ -40,9 +40,9 @@ export const additionalCountryProfiles = {
     culturalLegacy:
       "Мавританский дворец Альгамбра в Гранаде, Мескита в Кордове, музей Прадо, Саграда Фамилия Антонио Гауди в Барселоне, акведук в Сеговии (ЮНЕСКО).",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Colosseo_2020.jpg/1280px-Colosseo_2020.jpg",
-    imageCaption: "Архитектурное наследие Испании и Средиземноморья (ЮНЕСКО)",
-    imageAttribution: "Всемирное наследие ЮНЕСКО",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg/1280px-Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg",
+    imageCaption: "Дворцовый комплекс Альгамбра в Гранаде — шедевр испано-мавританского зодчества (ЮНЕСКО, Испания)",
+    imageAttribution: "Всемирное наследие ЮНЕСКО / Испания",
     rulers: ["Изабелла I Кастильская", "Фердинанд II Арагонский", "Карл V Габсбург", "Филипп II"],
     archaeology: "Альгамбра, Мескита, Толедо, Сеговия, Таррагона",
   },
