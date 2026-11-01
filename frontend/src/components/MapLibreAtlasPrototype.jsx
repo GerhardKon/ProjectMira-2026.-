@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { ArrowLeft, BookOpen, BrainCircuit, CalendarClock, Clock3, GraduationCap, Info, Layers3, MapPinned, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, BrainCircuit, CalendarClock, Clock3, Compass, GraduationCap, Info, Layers3, MapPinned, RotateCcw, Route, ScrollText, Sparkles, X } from 'lucide-react';
 import Timeline from './Timeline';
 import PolityDetailsSheet from './PolityDetailsSheet';
 import { useAtlasStore } from '../store/useAtlasStore';
@@ -16,6 +16,8 @@ import { eventFeatureCollection, ensureEventMarkerImages } from '../data/eventMa
 import { getCitiesFeatureCollection, getCityById } from '../data/historicalCitiesData';
 import { getHistoricalTerritoriesFeatureCollection } from '../data/historicalTerritoriesData';
 import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../data/spatialCountryClassifier';
+import { getEpochCartographyConfig, classifyMapLayer, getLayerVisibilityForYear } from '../data/epochCartographyStyles';
+import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
@@ -347,6 +349,62 @@ function installPrototypeLayers(map) {
         'text-halo-color': ['get', 'haloColor'],
         'text-halo-width': 1.5,
         'text-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0, 3.2, 0.9, 6.5, 0.9, 7.2, 0],
+      },
+    });
+  }
+
+  if (!map.getSource('mira-historical-trade-routes')) {
+    map.addSource('mira-historical-trade-routes', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-trade-routes-glow')) {
+    map.addLayer({
+      id: 'mira-trade-routes-glow',
+      type: 'line',
+      source: 'mira-historical-trade-routes',
+      paint: {
+        'line-color': ['coalesce', ['get', 'glowColor'], '#f59e0b'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 3.2, 5, 5.2, 10, 7.5],
+        'line-opacity': 0.65,
+        'line-blur': 2.4,
+      },
+    });
+  }
+  if (!map.getLayer('mira-trade-routes-core')) {
+    map.addLayer({
+      id: 'mira-trade-routes-core',
+      type: 'line',
+      source: 'mira-historical-trade-routes',
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#fef08a'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 5, 2.2, 10, 3.2],
+        'line-dasharray': [3, 2],
+        'line-opacity': 0.95,
+      },
+    });
+  }
+  if (!map.getLayer('mira-trade-routes-label')) {
+    map.addLayer({
+      id: 'mira-trade-routes-label',
+      type: 'symbol',
+      source: 'mira-historical-trade-routes',
+      minzoom: 3.2,
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'labelText'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 3.2, 10, 6, 12, 10, 13.5],
+        'text-letter-spacing': 0.12,
+        'text-max-angle': 38,
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+      },
+      paint: {
+        'text-color': '#fef08a',
+        'text-halo-color': 'rgba(10, 16, 22, 0.95)',
+        'text-halo-width': 2.0,
       },
     });
   }
@@ -725,78 +783,91 @@ function addHistoricalBasemapDateFilter(map, year, filterCache) {
 function setModernContextVisibility(map, year, stylePropertyCache) {
   if (!map.getStyle()) return;
   const numYear = Number(year);
-  const showModernDetail = Number.isFinite(numYear) && numYear >= 1750;
-  const showModernPlacesAndBoundaries = Number.isFinite(numYear) && numYear >= 1991;
+  const layers = map.getStyle().layers || [];
 
-  (map.getStyle().layers || []).forEach((layer) => {
+  layers.forEach((layer) => {
     if (layer.source !== 'openmaptiles') return;
+    const classification = classifyMapLayer(layer);
+
+    // Only manage modern infrastructure, modern boundaries, and modern place labels
+    if (!classification.isModernAnthropogenic && !classification.isModernBoundary && !classification.isModernPlaceSymbol) {
+      return;
+    }
+
     const key = `${layer.id}`;
-    const descriptor = `${layer.id} ${layer['source-layer'] || ''}`.toLowerCase();
-    const isTransportSymbol = /(transportation_name|highway_name|road_oneway|aeroway)/i.test(descriptor);
-    const isModernPlaceSymbol = layer.type === 'symbol' && /(place_city|place_town|place_village|place_suburb|place_other|place_state|place_country)/i.test(descriptor);
-    const isModernBoundary = /(boundary_country|boundary_state|boundary|admin)/i.test(descriptor);
 
-    if (layer.type === 'symbol' && isTransportSymbol) {
-      if (!stylePropertyCache.has(`${key}:visibility`)) {
-        stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
-      }
-      const originalVisibility = stylePropertyCache.get(`${key}:visibility`);
-      map.setLayoutProperty(layer.id, 'visibility', showModernDetail ? originalVisibility : 'none');
+    // Cache original layout visibility
+    if (!stylePropertyCache.has(`${key}:visibility`)) {
+      stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
     }
+    const origVis = stylePropertyCache.get(`${key}:visibility`);
 
-    if (isModernPlaceSymbol || (layer.type === 'symbol' && isModernBoundary)) {
-      if (!stylePropertyCache.has(`${key}:visibility`)) {
-        stylePropertyCache.set(`${key}:visibility`, map.getLayoutProperty(layer.id, 'visibility') || 'visible');
+    // Cache original paint opacity
+    const opacityProp = layer.type === 'line' ? 'line-opacity' : (layer.type === 'fill' ? 'fill-opacity' : null);
+    if (opacityProp) {
+      if (!stylePropertyCache.has(`${key}:${opacityProp}`)) {
+        stylePropertyCache.set(`${key}:${opacityProp}`, map.getPaintProperty(layer.id, opacityProp) ?? 1);
       }
-      const originalVisibility = stylePropertyCache.get(`${key}:visibility`);
-      map.setLayoutProperty(layer.id, 'visibility', showModernPlacesAndBoundaries ? originalVisibility : 'none');
     }
+    const origOpacity = opacityProp ? stylePropertyCache.get(`${key}:${opacityProp}`) : null;
 
-    if (layer.type === 'line' && /(transportation|highway|railway)/.test(descriptor)) {
-      if (!stylePropertyCache.has(`${key}:line-opacity`)) {
-        stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
-      }
-      const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
-      map.setPaintProperty(layer.id, 'line-opacity', showModernDetail ? originalOpacity : 0.08);
-    }
+    const target = getLayerVisibilityForYear(layer, numYear);
 
-    if (layer.type === 'line' && isModernBoundary) {
-      if (!stylePropertyCache.has(`${key}:line-opacity`)) {
-        stylePropertyCache.set(`${key}:line-opacity`, map.getPaintProperty(layer.id, 'line-opacity') ?? 1);
-      }
-      const originalOpacity = stylePropertyCache.get(`${key}:line-opacity`);
-      map.setPaintProperty(layer.id, 'line-opacity', showModernPlacesAndBoundaries ? originalOpacity : 0.0);
+    // Set layout visibility
+    map.setLayoutProperty(layer.id, 'visibility', target.visibility === 'none' ? 'none' : origVis);
+
+    // Set paint opacity
+    if (opacityProp) {
+      const finalOpacity = target.opacity !== null ? target.opacity : (target.visibility === 'none' ? 0 : origOpacity);
+      map.setPaintProperty(layer.id, opacityProp, finalOpacity);
     }
   });
 }
 
-function applyDarkMapPalette(map) {
+function applyEpochAdaptivePalette(map, year = 2024) {
   const layers = map.getStyle()?.layers || [];
+  const epochTheme = getEpochCartographyConfig(year);
+
+  if (typeof map.setFog === 'function') {
+    try {
+      map.setFog(epochTheme.fog);
+    } catch (e) {
+      // ignore
+    }
+  }
+
   layers.forEach((layer) => {
     const id = layer.id.toLowerCase();
     const sourceLayer = (layer['source-layer'] || '').toLowerCase();
     const descriptor = `${id} ${sourceLayer}`;
 
     if (layer.id === 'background' && layer.type === 'background') {
-      map.setPaintProperty(layer.id, 'background-color', '#1e2933');
+      map.setPaintProperty(layer.id, 'background-color', epochTheme.background);
     }
     if (layer.type === 'fill' && layer.source === 'openmaptiles' && sourceLayer === 'water') {
-      map.setPaintProperty(layer.id, 'fill-color', '#062338');
+      map.setPaintProperty(layer.id, 'fill-color', epochTheme.water);
     }
     if (layer.type === 'fill' && (id === 'landcover_glacier' || id === 'landcover_ice_shelf' || /glacier|ice/i.test(id))) {
-      map.setPaintProperty(layer.id, 'fill-color', '#f8fafc');
+      map.setPaintProperty(layer.id, 'fill-color', epochTheme.glacier || '#f8fafc');
       map.setPaintProperty(layer.id, 'fill-opacity', 0.98);
       if (typeof map.setLayerZoomRange === 'function') {
         try { map.setLayerZoomRange(layer.id, 0, 24); } catch (e) { /* keep visible across zoom */ }
       }
+    }
+    if (layer.type === 'fill' && (id === 'landcover_wood' || (sourceLayer === 'landcover' && id.includes('wood')))) {
+      map.setPaintProperty(layer.id, 'fill-color', epochTheme.wood || '#1c3426');
+      map.setPaintProperty(layer.id, 'fill-opacity', epochTheme.woodOpacity || 0.88);
+    }
+    if (layer.type === 'fill' && (id === 'landuse_park' || (sourceLayer === 'landuse' && id.includes('park')))) {
+      map.setPaintProperty(layer.id, 'fill-color', epochTheme.park || '#233f2e');
     }
     if (layer.type === 'fill' && id === 'building') {
       map.setPaintProperty(layer.id, 'fill-color', 'rgba(30, 41, 59, 0.65)');
       map.setPaintProperty(layer.id, 'fill-outline-color', 'rgba(148, 163, 184, 0.3)');
     }
     if (layer.type === 'line' && (sourceLayer === 'waterway' || id.includes('waterway'))) {
-      map.setPaintProperty(layer.id, 'line-color', '#38bdf8');
-      map.setPaintProperty(layer.id, 'line-opacity', 0.75);
+      map.setPaintProperty(layer.id, 'line-color', epochTheme.waterway || '#38bdf8');
+      map.setPaintProperty(layer.id, 'line-opacity', epochTheme.waterwayOpacity || 0.85);
     }
     if (layer.type === 'symbol') {
       if (id.includes('water') || sourceLayer.includes('water')) {
@@ -837,6 +908,10 @@ function applyDarkMapPalette(map) {
       }
     }
   });
+}
+
+function applyDarkMapPalette(map) {
+  applyEpochAdaptivePalette(map, 2024);
 }
 
 function applyHistoricalMapPalette(map) {
@@ -954,6 +1029,7 @@ const MapLibreAtlasPrototype = ({
   onSelectCity,
   onBoundaryCoverage,
   mapLayers = null,
+  onToggleLayer = null,
   embedded = false,
   romeFocusRequest = 0,
   worldFocusRequest = 0,
@@ -964,6 +1040,8 @@ const MapLibreAtlasPrototype = ({
 }) => {
   const mapElementRef = useRef(null);
   const mapRef = useRef(null);
+  const onToggleLayerRef = useRef(onToggleLayer);
+  onToggleLayerRef.current = onToggleLayer;
   const selectedYearRef = useRef(selectedYear);
   const baseStyleRef = useRef('dark');
   const activeFeatureIdsRef = useRef(new Map());
@@ -1048,6 +1126,13 @@ const MapLibreAtlasPrototype = ({
     setHoveredConnectionState(val);
   }, []);
 
+  const hoveredTradeRouteRef = useRef(null);
+  const [hoveredTradeRoute, setHoveredTradeRouteState] = useState(null);
+  const setHoveredTradeRoute = useCallback((val) => {
+    hoveredTradeRouteRef.current = val;
+    setHoveredTradeRouteState(val);
+  }, []);
+
   const isOverHoverCardRef = useRef(false);
 
   const clearAllTransientHovers = useCallback(() => {
@@ -1055,8 +1140,9 @@ const MapLibreAtlasPrototype = ({
     if (hoveredEventRef.current) setHoveredEvent(null);
     if (hoveredClusterRef.current) setHoveredCluster(null);
     if (hoveredConnectionRef.current) setHoveredConnection(null);
+    if (hoveredTradeRouteRef.current) setHoveredTradeRoute(null);
     if (hoveredPolityRef.current) setHoveredPolity(null);
-  }, [setHoveredCity, setHoveredEvent, setHoveredCluster, setHoveredConnection, setHoveredPolity]);
+  }, [setHoveredCity, setHoveredEvent, setHoveredCluster, setHoveredConnection, setHoveredTradeRoute, setHoveredPolity]);
 
   const [selectedConnection, setSelectedConnection] = useState(null);
   const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 });
@@ -1587,11 +1673,29 @@ const MapLibreAtlasPrototype = ({
           }
         }
 
-        // Clear marker/connection hovers if cursor moved to empty area
+        const routeLayers = ['mira-trade-routes-core', 'mira-trade-routes-glow'].filter((id) => map.getLayer(id));
+        if (routeLayers.length > 0) {
+          const routeFeatures = map.queryRenderedFeatures(bbox, { layers: routeLayers });
+          if (routeFeatures.length > 0) {
+            const props = routeFeatures[0].properties || {};
+            clearHoverState(map);
+            setHoveredCity(null);
+            setHoveredCluster(null);
+            setHoveredEvent(null);
+            setHoveredConnection(null);
+            setHoveredTradeRoute(props);
+            setHoverPosition(point);
+            map.getCanvas().style.cursor = 'pointer';
+            return;
+          }
+        }
+
+        // Clear marker/connection/route hovers if cursor moved to empty area
         if (hoveredCityRef.current) setHoveredCity(null);
         if (hoveredEventRef.current) setHoveredEvent(null);
         if (hoveredClusterRef.current) setHoveredCluster(null);
         if (hoveredConnectionRef.current) setHoveredConnection(null);
+        if (hoveredTradeRouteRef.current) setHoveredTradeRoute(null);
 
         // 5. Check Polities
         if (selectedPolity) {
@@ -1702,17 +1806,18 @@ const MapLibreAtlasPrototype = ({
             'star-intensity': 0.22,
           });
         }
-        if (baseStyleRef.current === 'dark') applyDarkMapPalette(map);
-        else applyHistoricalMapPalette(map);
-        installPrototypeLayers(map);
-        attachLayerHandlers();
-        if (baseStyleRef.current === 'ohm') {
+        if (baseStyleRef.current === 'dark') {
+          applyEpochAdaptivePalette(map, selectedYearRef.current);
+          setModernContextVisibility(map, selectedYearRef.current, modernStylePropertiesRef.current);
+          const epochTheme = getEpochCartographyConfig(selectedYearRef.current);
+          modernVisibilityRef.current = `${epochTheme.id}:${Number(selectedYearRef.current) < 1850}:${Number(selectedYearRef.current) < 1920}:${Number(selectedYearRef.current) < 1991}`;
+        } else {
+          applyHistoricalMapPalette(map);
           addHistoricalBasemapDateFilter(map, selectedYearRef.current, baseOHMFiltersRef.current);
           modernVisibilityRef.current = null;
-        } else {
-          setModernContextVisibility(map, selectedYearRef.current, modernStylePropertiesRef.current);
-          modernVisibilityRef.current = `${Number(selectedYearRef.current) >= 1750}:${Number(selectedYearRef.current) >= 1991}`;
         }
+        installPrototypeLayers(map);
+        attachLayerHandlers();
         setMapError('');
         setMapReady(true);
         setStyleRevision((value) => value + 1);
@@ -1760,9 +1865,11 @@ const MapLibreAtlasPrototype = ({
     if (!map) return;
     if (baseStyle === 'ohm') addHistoricalBasemapDateFilter(map, selectedYear, baseOHMFiltersRef.current);
     else {
-      const nextModernVisibility = `${Number(selectedYear) >= 1750}:${Number(selectedYear) >= 1991}`;
+      const epochTheme = getEpochCartographyConfig(selectedYear);
+      const nextModernVisibility = `${epochTheme.id}:${Number(selectedYear) < 1850}:${Number(selectedYear) < 1920}:${Number(selectedYear) < 1991}`;
       if (modernVisibilityRef.current !== nextModernVisibility) {
         setModernContextVisibility(map, selectedYear, modernStylePropertiesRef.current);
+        applyEpochAdaptivePalette(map, selectedYear);
         modernVisibilityRef.current = nextModernVisibility;
       }
     }
@@ -1806,6 +1913,75 @@ const MapLibreAtlasPrototype = ({
       terrSource.setData(getHistoricalTerritoriesFeatureCollection(selectedYear));
     }
   }, [mapReady, selectedYear, styleRevision]);
+
+  const tradeRoutesVisible = mapLayers ? (mapLayers.tradeRoutes !== false) : true;
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const routesSource = map.getSource('mira-historical-trade-routes');
+    if (routesSource) {
+      if (tradeRoutesVisible) {
+        routesSource.setData(buildHistoricalRoutesGeoJson(selectedYear));
+      } else {
+        routesSource.setData(EMPTY_FEATURE_COLLECTION);
+      }
+    }
+  }, [mapReady, selectedYear, styleRevision, tradeRoutesVisible]);
+
+  const eurasiaArchiveVisible = Boolean(mapLayers?.eurasiaArchive);
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const currentArchivalMap = getClosestArchivalMapForYear(selectedYear);
+    const sourceId = 'mira-eurasia-archival-image';
+    const layerId = 'mira-eurasia-archival-raster';
+
+    if (!eurasiaArchiveVisible) {
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, 'visibility', 'none');
+      return;
+    }
+
+    const [west, south, east, north] = currentArchivalMap.bounds;
+    const coordinates = [
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ];
+
+    if (!map.getSource(sourceId)) {
+      try {
+        map.addSource(sourceId, {
+          type: 'image',
+          url: currentArchivalMap.tileOrImageUrl,
+          coordinates,
+        });
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (!map.getLayer(layerId) && map.getSource(sourceId)) {
+      try {
+        const beforeLayerId = map.getLayer('mira-political-fill') ? 'mira-political-fill' : undefined;
+        map.addLayer({
+          id: layerId,
+          type: 'raster',
+          source: sourceId,
+          paint: {
+            'raster-opacity': 0.72,
+            'raster-fade-duration': 300,
+          },
+        }, beforeLayerId);
+      } catch (e) {
+        // ignore
+      }
+    } else if (map.getLayer(layerId)) {
+      map.setLayoutProperty(layerId, 'visibility', 'visible');
+    }
+  }, [eurasiaArchiveVisible, mapReady, selectedYear, styleRevision]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1874,7 +2050,10 @@ const MapLibreAtlasPrototype = ({
     ['mira-city-points', 'mira-city-labels'].forEach((id) => {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', isCitiesVisible ? 'visible' : 'none');
     });
-  }, [boundariesVisible, citiesVisible, eventsVisible, mapLayers?.cities, mapLayers?.connections, mapLayers?.photos, mapReady, styleRevision]);
+    ['mira-trade-routes-glow', 'mira-trade-routes-core', 'mira-trade-routes-label'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', tradeRoutesVisible ? 'visible' : 'none');
+    });
+  }, [boundariesVisible, citiesVisible, eventsVisible, mapLayers?.cities, mapLayers?.connections, mapLayers?.photos, mapLayers?.tradeRoutes, mapReady, styleRevision, tradeRoutesVisible]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1996,7 +2175,11 @@ const MapLibreAtlasPrototype = ({
   };
 
   const currentYearLabel = formatHistoricalYear(selectedYear);
-  const currentBasemapLabel = baseStyle === 'dark' ? 'OpenFreeMap · современная подложка' : 'OpenHistoricalMap · датированные тайлы';
+  const epochCartography = useMemo(() => getEpochCartographyConfig(selectedYear), [selectedYear]);
+  const closestArchivalMap = useMemo(() => getClosestArchivalMapForYear(selectedYear), [selectedYear]);
+  const currentBasemapLabel = baseStyle === 'dark'
+    ? `${epochCartography.badge} · ${epochCartography.name}`
+    : 'OpenHistoricalMap · датированные тайлы';
   const boundaryMessage = boundaryError
     ? boundaryError
     : boundaryLoading
@@ -2062,8 +2245,26 @@ const MapLibreAtlasPrototype = ({
         <button type="button" className={`maplibre-prototype__layer-toggle${citiesVisible ? ' is-active' : ''}`} onClick={() => setCitiesVisible((value) => !value)} aria-pressed={citiesVisible}>
           <span className="maplibre-prototype__city-swatch" /> Исторические города <small>33+</small>
         </button>
+        <button
+          type="button"
+          className={`maplibre-prototype__layer-toggle${tradeRoutesVisible ? ' is-active' : ''}`}
+          onClick={() => {
+            if (onToggleLayerRef.current) {
+              onToggleLayerRef.current('tradeRoutes');
+            }
+          }}
+          aria-pressed={tradeRoutesVisible}
+          title="Включить или отключить великие исторические пути Евразии"
+        >
+          <span className="maplibre-prototype__layer-swatch" style={{ background: '#f59e0b' }} /> Великие пути <small>🧭</small>
+        </button>
         <div className="maplibre-prototype__coverage" role="status">{boundaryMessage}</div>
         <div className="maplibre-prototype__basemap-note">{currentBasemapLabel}</div>
+        {eurasiaArchiveVisible && (
+          <div className="maplibre-prototype__coverage" style={{ color: '#fef08a' }}>
+            {closestArchivalMap.badge} — {closestArchivalMap.author}
+          </div>
+        )}
         {baseStyle === 'ohm' && <div className="maplibre-prototype__coverage">BCE фильтр проверяется отдельно; при отсутствии датированных свойств слой не считается точным.</div>}
       </section>
 
@@ -2074,6 +2275,10 @@ const MapLibreAtlasPrototype = ({
             <div className="maplibre-prototype__legend-row">
               <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--city" />
               <span>Исторический город (досье и фото)</span>
+            </div>
+            <div className="maplibre-prototype__legend-row">
+              <span className="maplibre-prototype__legend-swatch" style={{ background: '#f59e0b' }} />
+              <span>Великие исторические пути Евразии</span>
             </div>
             <div className="maplibre-prototype__legend-row">
               <span className="maplibre-prototype__legend-swatch maplibre-prototype__legend-swatch--glacier" />
@@ -2088,7 +2293,7 @@ const MapLibreAtlasPrototype = ({
             «Нет контура в выбранном наборе — это не значит, что здесь не жили люди».
           </p>
           <p className="maplibre-prototype__legend-disclaimer">
-            Базовая подложка — современный географический ориентир, не реконструкция древности. Исторические границы показаны цветными полигонами Cliopatria.
+            Базовая подложка динамически адаптируется к эпохе: реки, леса, рельеф и исторические пути синхронизированы с хронологией.
           </p>
         </div>
       )}
@@ -2108,13 +2313,22 @@ const MapLibreAtlasPrototype = ({
 
       {showSourceNote && mapReady && (
         <div className="maplibre-prototype__source-note">
-          <span>{baseStyle === 'dark' ? 'Подложка современная' : 'Подложка OpenHistoricalMap'}</span>
+          <span>{baseStyle === 'dark' ? currentBasemapLabel : 'Подложка OpenHistoricalMap'}</span>
           <span>Цветные заливки — датированные политические территории Cliopatria, не юридические границы.</span>
           <button type="button" onClick={() => setShowSourceNote(false)} aria-label="Скрыть пояснение"><X size={12} /></button>
         </div>
       )}
 
-      {hoveredPolity && !selectedPolity && (
+      {hoveredTradeRoute && (
+        <div className="maplibre-prototype__hover-label" style={{ left: hoverPosition.x + 16, top: hoverPosition.y + 16, maxWidth: 320 }} role="status">
+          <span className="maplibre-prototype__hover-kicker" style={{ color: '#fbbf24' }}>ВЕЛИКИЙ ИСТОРИЧЕСКИЙ ПУТЬ</span>
+          <strong style={{ color: '#fef08a' }}>{hoveredTradeRoute.name}</strong>
+          <span style={{ color: '#93c5fd', fontSize: '11px', fontWeight: 600 }}>{hoveredTradeRoute.timeSpan}</span>
+          <small style={{ color: '#cbd5e1', lineHeight: 1.35, marginTop: '4px' }}>{hoveredTradeRoute.description}</small>
+        </div>
+      )}
+
+      {hoveredPolity && !selectedPolity && !hoveredTradeRoute && (
         <div className="maplibre-prototype__hover-label" style={{ left: hoverPosition.x + 16, top: hoverPosition.y + 16 }} role="status">
           <span className="maplibre-prototype__hover-kicker">ИСТОРИЧЕСКАЯ ТЕРРИТОРИЯ</span>
           <strong>{hoveredPolity.name}</strong>

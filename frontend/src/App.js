@@ -417,7 +417,16 @@ function App() {
   const [selectedCity, setSelectedCity] = useState(null);
   const [selectedRegionalHint, setSelectedRegionalHint] = useState(null);
   const [isGlobalTutorOpen, setIsGlobalTutorOpen] = useState(false);
-  const [mapLayers, setMapLayers] = useState({ events: true, photos: true, boundaries: true, cities: true, atmosphere: false, stars: true });
+  const [mapLayers, setMapLayers] = useState({
+    events: true,
+    photos: true,
+    boundaries: true,
+    cities: true,
+    tradeRoutes: true,
+    eurasiaArchive: false,
+    atmosphere: false,
+    stars: true,
+  });
   const [favoriteIds, setFavoriteIds] = useState(() => {
     try {
       return JSON.parse(window.localStorage.getItem('mira.favoriteEvents') || '[]');
