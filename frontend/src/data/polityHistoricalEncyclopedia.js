@@ -9,9 +9,11 @@ import {
 } from "./spatialCountryClassifier.js";
 import { additionalCountryProfiles } from "./additionalCountryProfiles.js";
 import { historicalPolityProfiles } from "./historicalPolityProfiles.js";
+import { supplementalPolityEncyclopedia } from "./supplementalPolityEncyclopedia.js";
 
 export const polityEncyclopedia = {
   ...historicalPolityProfiles,
+  ...supplementalPolityEncyclopedia,
   elam: {
     id: "elam",
     validFrom: -3200,

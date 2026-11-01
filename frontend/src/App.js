@@ -14,6 +14,7 @@ import PolityDetailsSheet from './components/PolityDetailsSheet';
 import RegionalHintCard from './components/RegionalHintCard';
 import AiHistoryTutorModal from './components/AiHistoryTutorModal';
 import CityHistoryModal from './components/CityHistoryModal';
+import IndigenousTribeModal from './components/IndigenousTribeModal';
 import { getCityById } from './data/historicalCitiesData';
 import { storyTours } from './data/storyToursData';
 import { useAtlasStore } from './store/useAtlasStore';
@@ -121,6 +122,8 @@ function AtlasHome({
   onSelectPolity,
   selectedRegionalHint,
   onSelectRegionalHint,
+  selectedTribe,
+  onSelectTribe,
   onOpenTutor,
   onSelectCity,
 }) {
@@ -130,11 +133,11 @@ function AtlasHome({
   const [activeTourStepIndex, setActiveTourStepIndex] = useState(0);
 
   useEffect(() => {
-    if (selectedPolity || selectedRegionalHint || activeSurface) {
+    if (selectedPolity || selectedRegionalHint || selectedTribe || activeSurface) {
       setIsCapitalsOpen(false);
       setIsTourSelectorOpen(false);
     }
-  }, [selectedPolity, selectedRegionalHint, activeSurface]);
+  }, [selectedPolity, selectedRegionalHint, selectedTribe, activeSurface]);
 
   const handleToggleCapitals = () => {
     setIsCapitalsOpen((prev) => {
@@ -386,6 +389,13 @@ function AtlasHome({
               selectedYear={selectedYear}
             />
           )}
+          {selectedTribe && (
+            <IndigenousTribeModal
+              tribe={selectedTribe}
+              onClose={() => onSelectTribe?.(null)}
+              selectedYear={selectedYear}
+            />
+          )}
         </>
       ) : (
         <div className="real-time-banner">
@@ -416,12 +426,14 @@ function App() {
   const [selectedPolity, setSelectedPolity] = useState(null);
   const [selectedCity, setSelectedCity] = useState(null);
   const [selectedRegionalHint, setSelectedRegionalHint] = useState(null);
+  const [selectedTribe, setSelectedTribe] = useState(null);
   const [isGlobalTutorOpen, setIsGlobalTutorOpen] = useState(false);
   const [mapLayers, setMapLayers] = useState({
     events: true,
     photos: true,
     boundaries: true,
     cities: true,
+    indigenousTribes: true,
     tradeRoutes: true,
     eurasiaArchive: false,
     atmosphere: false,
@@ -446,6 +458,7 @@ function App() {
       if (event.key === 'Escape') {
         if (selectedRegionalHint) setSelectedRegionalHint(null);
         if (selectedPolity) setSelectedPolity(null);
+        if (selectedTribe) setSelectedTribe(null);
         if (activeSurface) setActiveSurface(null);
         if (isSidebarOpen) setIsSidebarOpen(false);
         return;
@@ -455,12 +468,13 @@ function App() {
       if (nextSurface) {
         setSelectedPolity(null);
         setSelectedRegionalHint(null);
+        setSelectedTribe(null);
         setActiveSurface((current) => current === nextSurface ? null : nextSurface);
       }
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [activeSurface, isSidebarOpen, selectedPolity, selectedRegionalHint]);
+  }, [activeSurface, isSidebarOpen, selectedPolity, selectedRegionalHint, selectedTribe]);
 
   const eventSet = appMode === 'history' ? allHistoricalEvents : newsEvents;
   const filteredEvents = useMemo(() => eventSet.filter((event) => eventMatchesCategory(event, selectedCategory)), [eventSet, selectedCategory]);
@@ -479,6 +493,7 @@ function App() {
     setIsModalOpen(true);
     setSelectedPolity(null);
     setSelectedRegionalHint(null);
+    setSelectedTribe(null);
     setActiveSurface(null);
   }, []);
 
@@ -504,6 +519,7 @@ function App() {
     });
     setSelectedPolity(null);
     setSelectedRegionalHint(null);
+    setSelectedTribe(null);
     setActiveSurface(null);
     handleCloseModal(false);
   }, [handleCloseModal, selectedYear]);
@@ -520,6 +536,7 @@ function App() {
     setSelectedPolity(polity);
     if (polity) {
       setSelectedRegionalHint(null);
+      setSelectedTribe(null);
       setActiveSurface(null);
     }
   }, []);
@@ -528,6 +545,16 @@ function App() {
     setSelectedRegionalHint(hint);
     if (hint) {
       setSelectedPolity(null);
+      setSelectedTribe(null);
+      setActiveSurface(null);
+    }
+  }, []);
+
+  const handleSelectTribe = useCallback((tribe) => {
+    setSelectedTribe(tribe);
+    if (tribe) {
+      setSelectedPolity(null);
+      setSelectedRegionalHint(null);
       setActiveSurface(null);
     }
   }, []);
@@ -607,6 +634,8 @@ function App() {
           onSelectPolity={handleSelectPolity}
           selectedRegionalHint={selectedRegionalHint}
           onSelectRegionalHint={handleSelectRegionalHint}
+          selectedTribe={selectedTribe}
+          onSelectTribe={handleSelectTribe}
         />
 
         <Routes>
@@ -633,6 +662,8 @@ function App() {
               onSelectPolity={handleSelectPolity}
               selectedRegionalHint={selectedRegionalHint}
               onSelectRegionalHint={handleSelectRegionalHint}
+              selectedTribe={selectedTribe}
+              onSelectTribe={handleSelectTribe}
               onOpenTutor={() => setIsGlobalTutorOpen(true)}
               onSelectCity={setSelectedCity}
             />
@@ -654,6 +685,10 @@ function App() {
                 worldFocusRequest={worldFocusRequest}
                 selectedRegionalHint={selectedRegionalHint}
                 onSelectRegionalHint={handleSelectRegionalHint}
+                selectedTribe={selectedTribe}
+                onSelectTribe={handleSelectTribe}
+                mapLayers={mapLayers}
+                onToggleLayer={toggleMapLayer}
               />
             </React.Suspense>
           )} />

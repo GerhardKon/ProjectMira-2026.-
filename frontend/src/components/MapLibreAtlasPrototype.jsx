@@ -18,9 +18,12 @@ import { getHistoricalTerritoriesFeatureCollection } from '../data/historicalTer
 import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../data/spatialCountryClassifier';
 import { getEpochCartographyConfig, classifyMapLayer, getLayerVisibilityForYear } from '../data/epochCartographyStyles';
 import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
+import { getSupplementalPolitiesForYear } from '../data/supplementalHistoricalPolities';
+import { buildIndigenousPeoplesGeoJson } from '../data/indigenousPeoplesData';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
+import IndigenousTribeModal from './IndigenousTribeModal';
 import './MapLibreAtlasPrototype.css';
 
 const OPENFREEMAP_DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark';
@@ -157,6 +160,8 @@ async function loadBoundaryJson(url) {
 function preparePoliticalFeatures(collection, year) {
   const features = [];
   const featureIdsByPolity = new Map();
+  const lowerPolityKeys = new Set();
+
   (collection?.features || []).forEach((feature) => {
     if (!feature?.geometry || !isFeatureActiveInHistoricalYear(feature.properties, year)) return;
     const sourceProperties = feature.properties || {};
@@ -168,9 +173,34 @@ function preparePoliticalFeatures(collection, year) {
       __miraColor: colorForPolity(feature),
     };
     features.push({ ...feature, id, properties });
+    lowerPolityKeys.add(identity.toLowerCase());
+    if (sourceProperties.SeshatID) lowerPolityKeys.add(String(sourceProperties.SeshatID).toLowerCase());
+    if (sourceProperties.Name) lowerPolityKeys.add(String(sourceProperties.Name).toLowerCase());
     if (!featureIdsByPolity.has(identity)) featureIdsByPolity.set(identity, []);
     featureIdsByPolity.get(identity).push(id);
   });
+
+  // Merge supplemental African, American, and Asian polities where Cliopatria has gaps
+  const supplemental = getSupplementalPolitiesForYear(year);
+  supplemental.forEach((suppFeature) => {
+    const key = String(suppFeature.properties?.SeshatID || '').toLowerCase();
+    const name = String(suppFeature.properties?.Name || '').toLowerCase();
+    if (!lowerPolityKeys.has(key) && !lowerPolityKeys.has(name)) {
+      const id = features.length + 1;
+      const identity = suppFeature.properties?.SeshatID || suppFeature.properties?.Name;
+      features.push({
+        ...suppFeature,
+        id,
+        properties: {
+          ...suppFeature.properties,
+          __miraPolityKey: identity,
+        },
+      });
+      if (!featureIdsByPolity.has(identity)) featureIdsByPolity.set(identity, []);
+      featureIdsByPolity.get(identity).push(id);
+    }
+  });
+
   return {
     data: { type: 'FeatureCollection', features },
     featureIdsByPolity,
@@ -768,6 +798,114 @@ function installPrototypeLayers(map) {
       },
     });
   }
+
+  if (!map.getSource('mira-indigenous-tribes')) {
+    map.addSource('mira-indigenous-tribes', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+
+  if (!map.getLayer('mira-tribes-aura')) {
+    map.addLayer({
+      id: 'mira-tribes-aura',
+      type: 'circle',
+      source: 'mira-indigenous-tribes',
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 10,
+          3, 16,
+          6, 24,
+        ],
+        'circle-color': ['coalesce', ['get', 'color'], '#f59e0b'],
+        'circle-opacity': 0.28,
+        'circle-blur': 0.75,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-tribes-circles')) {
+    map.addLayer({
+      id: 'mira-tribes-circles',
+      type: 'circle',
+      source: 'mira-indigenous-tribes',
+      filter: ['==', ['get', 'markerShape'], 'circle'],
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 4.5,
+          3, 6.5,
+          6, 9.5,
+        ],
+        'circle-color': ['coalesce', ['get', 'color'], '#10b981'],
+        'circle-stroke-width': 1.8,
+        'circle-stroke-color': '#ffffff',
+        'circle-opacity': 0.95,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-tribes-squares')) {
+    map.addLayer({
+      id: 'mira-tribes-squares',
+      type: 'symbol',
+      source: 'mira-indigenous-tribes',
+      filter: ['==', ['get', 'markerShape'], 'square'],
+      layout: {
+        'text-field': '■',
+        'text-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 11,
+          3, 15,
+          6, 22,
+        ],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': ['coalesce', ['get', 'color'], '#f59e0b'],
+        'text-halo-color': '#ffffff',
+        'text-halo-width': 1.6,
+      },
+    });
+  }
+
+  if (!map.getLayer('mira-tribes-labels')) {
+    map.addLayer({
+      id: 'mira-tribes-labels',
+      type: 'symbol',
+      source: 'mira-indigenous-tribes',
+      minzoom: 2.2,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Bold', 'Noto Sans Regular'],
+        'text-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          2, 10,
+          4, 12,
+          7, 14,
+        ],
+        'text-offset': [0, 1.4],
+        'text-anchor': 'top',
+        'text-max-width': 12,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': '#fde68a',
+        'text-halo-color': 'rgba(10, 15, 26, 0.95)',
+        'text-halo-width': 2.0,
+      },
+    });
+  }
 }
 
 function addHistoricalBasemapDateFilter(map, year, filterCache) {
@@ -1037,6 +1175,8 @@ const MapLibreAtlasPrototype = ({
   onSelectPolity,
   selectedRegionalHint: controlledRegionalHint,
   onSelectRegionalHint,
+  selectedTribe: controlledSelectedTribe,
+  onSelectTribe,
 }) => {
   const mapElementRef = useRef(null);
   const mapRef = useRef(null);
@@ -1081,6 +1221,20 @@ const MapLibreAtlasPrototype = ({
   const setSelectedPolity = useCallback((val) => {
     setInternalSelectedPolity(val);
     onSelectPolityRef.current?.(val);
+  }, []);
+  const onSelectTribeRef = useRef(onSelectTribe);
+  onSelectTribeRef.current = onSelectTribe;
+  const [internalSelectedTribe, setInternalSelectedTribe] = useState(null);
+  const selectedTribe = controlledSelectedTribe !== undefined ? controlledSelectedTribe : internalSelectedTribe;
+  const setSelectedTribe = useCallback((val) => {
+    setInternalSelectedTribe(val);
+    onSelectTribeRef.current?.(val);
+  }, []);
+  const hoveredTribeRef = useRef(null);
+  const [hoveredTribe, setHoveredTribeState] = useState(null);
+  const setHoveredTribe = useCallback((val) => {
+    hoveredTribeRef.current = val;
+    setHoveredTribeState(val);
   }, []);
   const onSelectRegionalHintRef = useRef(onSelectRegionalHint);
   onSelectRegionalHintRef.current = onSelectRegionalHint;
@@ -1141,8 +1295,9 @@ const MapLibreAtlasPrototype = ({
     if (hoveredClusterRef.current) setHoveredCluster(null);
     if (hoveredConnectionRef.current) setHoveredConnection(null);
     if (hoveredTradeRouteRef.current) setHoveredTradeRoute(null);
+    if (hoveredTribeRef.current) setHoveredTribe(null);
     if (hoveredPolityRef.current) setHoveredPolity(null);
-  }, [setHoveredCity, setHoveredEvent, setHoveredCluster, setHoveredConnection, setHoveredTradeRoute, setHoveredPolity]);
+  }, [setHoveredCity, setHoveredEvent, setHoveredCluster, setHoveredConnection, setHoveredTradeRoute, setHoveredTribe, setHoveredPolity]);
 
   const [selectedConnection, setSelectedConnection] = useState(null);
   const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 });
@@ -1225,7 +1380,8 @@ const MapLibreAtlasPrototype = ({
     setSelectedPolity(null);
     setSelectedConnection(null);
     setHoveredConnection(null);
-  }, [setSelectedPolity, setHoveredConnection]);
+    setSelectedTribe(null);
+  }, [setSelectedPolity, setHoveredConnection, setSelectedTribe]);
 
   // Clear any open transient hover cards when selected year changes
   useEffect(() => {
@@ -1412,10 +1568,23 @@ const MapLibreAtlasPrototype = ({
         });
       };
 
+      const handleTribeClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        event.preventDefault();
+        const props = feature.properties || {};
+        clearHoverState(map);
+        clearAllTransientHovers();
+        clearSelectedState(map);
+        setRegionalHint(null);
+        setRegionalHintCoords(null);
+        setSelectedTribe(props);
+      };
+
       const handlePolityClick = (event) => {
         const anyMarkerHits = map.queryRenderedFeatures(
           [[event.point.x - 14, event.point.y - 14], [event.point.x + 14, event.point.y + 14]],
-          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id)) }
+          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count', 'mira-tribes-circles', 'mira-tribes-squares', 'mira-tribes-labels'].filter((id) => map.getLayer(id)) }
         );
         if (anyMarkerHits.length > 0) return;
 
@@ -1457,7 +1626,7 @@ const MapLibreAtlasPrototype = ({
         if (hits.length > 0) return;
         const anyMarkerHits = map.queryRenderedFeatures(
           [[event.point.x - 14, event.point.y - 14], [event.point.x + 14, event.point.y + 14]],
-          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id)) }
+          { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count', 'mira-tribes-circles', 'mira-tribes-squares', 'mira-tribes-labels'].filter((id) => map.getLayer(id)) }
         );
         if (anyMarkerHits.length > 0) return;
         const connLayers = [
@@ -1683,6 +1852,7 @@ const MapLibreAtlasPrototype = ({
             setHoveredCluster(null);
             setHoveredEvent(null);
             setHoveredConnection(null);
+            setHoveredTribe(null);
             setHoveredTradeRoute(props);
             setHoverPosition(point);
             map.getCanvas().style.cursor = 'pointer';
@@ -1690,12 +1860,31 @@ const MapLibreAtlasPrototype = ({
           }
         }
 
-        // Clear marker/connection/route hovers if cursor moved to empty area
+        const tribeLayers = ['mira-tribes-circles', 'mira-tribes-squares', 'mira-tribes-labels'].filter((id) => map.getLayer(id));
+        if (tribeLayers.length > 0) {
+          const tribeFeatures = map.queryRenderedFeatures(bbox, { layers: tribeLayers });
+          if (tribeFeatures.length > 0) {
+            const props = tribeFeatures[0].properties || {};
+            clearHoverState(map);
+            setHoveredCity(null);
+            setHoveredCluster(null);
+            setHoveredEvent(null);
+            setHoveredConnection(null);
+            setHoveredTradeRoute(null);
+            setHoveredTribe(props);
+            setHoverPosition(point);
+            map.getCanvas().style.cursor = 'pointer';
+            return;
+          }
+        }
+
+        // Clear marker/connection/route/tribe hovers if cursor moved to empty area
         if (hoveredCityRef.current) setHoveredCity(null);
         if (hoveredEventRef.current) setHoveredEvent(null);
         if (hoveredClusterRef.current) setHoveredCluster(null);
         if (hoveredConnectionRef.current) setHoveredConnection(null);
         if (hoveredTradeRouteRef.current) setHoveredTradeRoute(null);
+        if (hoveredTribeRef.current) setHoveredTribe(null);
 
         // 5. Check Polities
         if (selectedPolity) {
@@ -1768,6 +1957,9 @@ const MapLibreAtlasPrototype = ({
       if (map.getLayer('mira-event-connections-hit')) map.on('click', 'mira-event-connections-hit', handleConnectionClick);
       if (map.getLayer('mira-event-connection-endpoints-point')) map.on('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
       if (map.getLayer('mira-event-connection-endpoints-label')) map.on('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
+      if (map.getLayer('mira-tribes-circles')) map.on('click', 'mira-tribes-circles', handleTribeClick);
+      if (map.getLayer('mira-tribes-squares')) map.on('click', 'mira-tribes-squares', handleTribeClick);
+      if (map.getLayer('mira-tribes-labels')) map.on('click', 'mira-tribes-labels', handleTribeClick);
       if (map.getLayer('mira-political-fill')) map.on('click', 'mira-political-fill', handlePolityClick);
       map.on('click', handleBackgroundClick);
 
@@ -1788,6 +1980,9 @@ const MapLibreAtlasPrototype = ({
         if (map.getLayer('mira-event-connections-hit')) map.off('click', 'mira-event-connections-hit', handleConnectionClick);
         if (map.getLayer('mira-event-connection-endpoints-point')) map.off('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
         if (map.getLayer('mira-event-connection-endpoints-label')) map.off('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
+        if (map.getLayer('mira-tribes-circles')) map.off('click', 'mira-tribes-circles', handleTribeClick);
+        if (map.getLayer('mira-tribes-squares')) map.off('click', 'mira-tribes-squares', handleTribeClick);
+        if (map.getLayer('mira-tribes-labels')) map.off('click', 'mira-tribes-labels', handleTribeClick);
         if (map.getLayer('mira-political-fill')) map.off('click', 'mira-political-fill', handlePolityClick);
         map.off('click', handleBackgroundClick);
       };
@@ -1928,6 +2123,21 @@ const MapLibreAtlasPrototype = ({
       }
     }
   }, [mapReady, selectedYear, styleRevision, tradeRoutesVisible]);
+
+  const indigenousTribesVisible = mapLayers ? (mapLayers.indigenousTribes !== false) : true;
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const tribesSource = map.getSource('mira-indigenous-tribes');
+    if (tribesSource) {
+      if (indigenousTribesVisible) {
+        tribesSource.setData(buildIndigenousPeoplesGeoJson(selectedYear));
+      } else {
+        tribesSource.setData(EMPTY_FEATURE_COLLECTION);
+      }
+    }
+  }, [mapReady, selectedYear, styleRevision, indigenousTribesVisible]);
 
   const eurasiaArchiveVisible = Boolean(mapLayers?.eurasiaArchive);
   useEffect(() => {
@@ -2328,6 +2538,18 @@ const MapLibreAtlasPrototype = ({
         </div>
       )}
 
+      {hoveredTribe && !selectedTribe && (
+        <div className="maplibre-prototype__hover-label" style={{ left: hoverPosition.x + 16, top: hoverPosition.y + 16, maxWidth: 320 }} role="status">
+          <span className="maplibre-prototype__hover-kicker" style={{ color: hoveredTribe.markerShape === 'square' ? '#fbbf24' : '#34d399' }}>
+            {hoveredTribe.markerShape === 'square' ? '■ ПЛЕМЕННОЙ СОЮЗ / КУЛЬТУРА' : '● КОРЕННОЙ НАРОД / ПЛЕМЯ'}
+          </span>
+          <strong style={{ color: '#fef08a' }}>{hoveredTribe.name}</strong>
+          <span style={{ color: '#93c5fd', fontSize: '11px', fontWeight: 600 }}>{hoveredTribe.continent} · {hoveredTribe.region}</span>
+          <span style={{ color: '#a7f3d0', fontSize: '11px', fontStyle: 'italic', marginTop: '2px' }}>{hoveredTribe.lifestyle}</span>
+          <small style={{ color: '#94a3b8', marginTop: '4px' }}>Кликните для этнографического очерка и Freefield AI</small>
+        </div>
+      )}
+
       {hoveredPolity && !selectedPolity && !hoveredTradeRoute && (
         <div className="maplibre-prototype__hover-label" style={{ left: hoverPosition.x + 16, top: hoverPosition.y + 16 }} role="status">
           <span className="maplibre-prototype__hover-kicker">ИСТОРИЧЕСКАЯ ТЕРРИТОРИЯ</span>
@@ -2664,6 +2886,14 @@ const MapLibreAtlasPrototype = ({
               onSelectEventRef.current?.(ev);
             }
           }}
+          selectedYear={selectedYear}
+        />
+      )}
+
+      {!embedded && selectedTribe && controlledSelectedTribe === undefined && (
+        <IndigenousTribeModal
+          tribe={selectedTribe}
+          onClose={() => setSelectedTribe(null)}
           selectedYear={selectedYear}
         />
       )}

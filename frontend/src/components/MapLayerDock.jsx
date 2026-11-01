@@ -1,9 +1,10 @@
 import React from 'react';
-import { Camera, Cloud, Flag, Landmark, Layers3, Map, Route, ScrollText, Share2, Sparkles, X } from 'lucide-react';
+import { Camera, Cloud, Flag, Landmark, Layers3, Map, Route, ScrollText, Share2, Sparkles, Users, X } from 'lucide-react';
 
 const layers = [
   { id: 'events', label: 'События', icon: Flag },
   { id: 'cities', label: 'Исторические города', icon: Landmark },
+  { id: 'indigenousTribes', label: 'Народы и племена континентов', icon: Users },
   { id: 'tradeRoutes', label: 'Исторические пути Евразии', icon: Route },
   { id: 'eurasiaArchive', label: 'Архивная карта Евразии', icon: ScrollText },
   { id: 'connections', label: 'Связи событий', icon: Share2 },
