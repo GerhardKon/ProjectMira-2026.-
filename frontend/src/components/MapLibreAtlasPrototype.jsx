@@ -10,7 +10,7 @@ import { createOHMYearFilter, isFeatureActiveInHistoricalYear } from '../data/te
 import { getRegionalHistoryHint, isGreenlandCoordinate } from '../data/regionalHistoryHints';
 import { continentLabelsFeatureCollection } from '../data/continentalGeographyData';
 import { getEventMedia } from '../data/historicalMediaRegistry';
-import { buildEventConnectionsGeoJson } from '../data/eventGeodesicArcs';
+import { buildEventConnectionsGeoJson, buildConnectionEndpointsGeoJson } from '../data/eventGeodesicArcs';
 import { getHistoricalConnectionNarrative } from '../data/eventConnectionNarratives';
 import { eventFeatureCollection, ensureEventMarkerImages } from '../data/eventMarkers';
 import { getCitiesFeatureCollection, getCityById } from '../data/historicalCitiesData';
@@ -421,6 +421,63 @@ function installPrototypeLayers(map) {
       paint: {
         'line-width': 18,
         'line-opacity': 0.001,
+      },
+    });
+  }
+
+  if (!map.getSource('mira-event-connection-endpoints')) {
+    map.addSource('mira-event-connection-endpoints', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-event-connection-endpoints-point')) {
+    map.addLayer({
+      id: 'mira-event-connection-endpoints-point',
+      type: 'symbol',
+      source: 'mira-event-connection-endpoints',
+      layout: {
+        'icon-image': 'mira-marker-linked',
+        'icon-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 0.78,
+          5, 0.96,
+          10, 1.25,
+        ],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-padding': 2,
+      },
+    });
+  }
+  if (!map.getLayer('mira-event-connection-endpoints-label')) {
+    map.addLayer({
+      id: 'mira-event-connection-endpoints-label',
+      type: 'symbol',
+      source: 'mira-event-connection-endpoints',
+      layout: {
+        'text-field': ['get', 'labelText'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1, 10,
+          5, 11.5,
+          10, 13,
+        ],
+        'text-offset': [0, 1.35],
+        'text-anchor': 'top',
+        'text-max-width': 14,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': '#fef08a',
+        'text-halo-color': 'rgba(7, 12, 17, 0.96)',
+        'text-halo-width': 2.0,
       },
     });
   }
@@ -918,6 +975,7 @@ const MapLibreAtlasPrototype = ({
   const modernVisibilityRef = useRef(null);
   const eventLookupRef = useRef(new Map());
   const layerEventCleanupRef = useRef(null);
+  const onYearChangeRef = useRef(onYearChange);
   const onSelectEventRef = useRef(onSelectEvent);
   const onSelectCityRef = useRef(onSelectCity);
   onSelectCityRef.current = onSelectCity;
@@ -1013,7 +1071,29 @@ const MapLibreAtlasPrototype = ({
   const [showSourceNote, setShowSourceNote] = useState(true);
 
   selectedYearRef.current = selectedYear;
+  onYearChangeRef.current = onYearChange;
   onSelectEventRef.current = onSelectEvent;
+
+  const navigateToHistoricalEvent = useCallback((eventRecord) => {
+    if (!eventRecord) return;
+    const map = mapRef.current;
+    const targetYear = Number(eventRecord.year);
+    if (Number.isFinite(targetYear) && onYearChangeRef.current && targetYear !== selectedYearRef.current) {
+      onYearChangeRef.current(targetYear);
+    }
+    const lng = Number(eventRecord.longitude ?? eventRecord.coordinates?.[0]);
+    const lat = Number(eventRecord.latitude ?? eventRecord.coordinates?.[1]);
+    if (Number.isFinite(lng) && Number.isFinite(lat) && map) {
+      animateCamera(map, {
+        center: [lng, lat],
+        zoom: Math.max(map.getZoom(), 6.5),
+        duration: 1100,
+        curve: 1.35,
+      });
+    }
+    setSelectedMapEvent(eventRecord);
+    setSelectedConnection(null);
+  }, []);
 
   useEffect(() => {
     if (regionalHintCoords) {
@@ -1224,6 +1304,28 @@ const MapLibreAtlasPrototype = ({
         });
       };
 
+      const handleConnectionEndpointClick = (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const props = feature.properties || {};
+        event.preventDefault();
+        clearHoverState(map);
+        clearAllTransientHovers();
+
+        setSelectedConnection({
+          connectionId: `${props.originId}:::${props.eventId}`,
+          sourceId: props.originId,
+          targetId: props.eventId,
+          sourceTitle: props.originTitle,
+          targetTitle: props.title,
+          sourceYear: Number(props.originYear),
+          targetYear: Number(props.year),
+          narrative: props.narrative,
+          relationType: props.relationType,
+          yearsSpan: Number(props.yearsSpan),
+        });
+      };
+
       const handlePolityClick = (event) => {
         const anyMarkerHits = map.queryRenderedFeatures(
           [[event.point.x - 14, event.point.y - 14], [event.point.x + 14, event.point.y + 14]],
@@ -1272,7 +1374,12 @@ const MapLibreAtlasPrototype = ({
           { layers: ['mira-city-points', 'mira-city-labels', 'mira-event-points', 'mira-event-labels', 'mira-event-clusters', 'mira-event-cluster-count'].filter((id) => map.getLayer(id)) }
         );
         if (anyMarkerHits.length > 0) return;
-        const connLayers = ['mira-event-connections-hit', 'mira-event-connections-glow'].filter((id) => map.getLayer(id));
+        const connLayers = [
+          'mira-event-connections-hit',
+          'mira-event-connections-glow',
+          'mira-event-connection-endpoints-point',
+          'mira-event-connection-endpoints-label',
+        ].filter((id) => map.getLayer(id));
         if (connLayers.length > 0) {
           const connHits = map.queryRenderedFeatures(event.point, { layers: connLayers });
           if (connHits.length > 0) return;
@@ -1423,7 +1530,35 @@ const MapLibreAtlasPrototype = ({
           }
         }
 
-        // 4. Check Connection Lines
+        // 4. Check Connection Endpoints and Lines
+        const endpointLayers = ['mira-event-connection-endpoints-point', 'mira-event-connection-endpoints-label'].filter((id) => map.getLayer(id));
+        if (endpointLayers.length > 0) {
+          const endpointFeatures = map.queryRenderedFeatures(bbox, { layers: endpointLayers });
+          if (endpointFeatures.length > 0) {
+            const props = endpointFeatures[0].properties || {};
+            clearHoverState(map);
+            setHoveredCity(null);
+            setHoveredCluster(null);
+            setHoveredEvent(null);
+            setHoveredConnection({
+              connectionId: `${props.originId}:::${props.eventId}`,
+              sourceId: props.originId,
+              targetId: props.eventId,
+              sourceTitle: props.originTitle,
+              targetTitle: props.title,
+              sourceYear: Number(props.originYear),
+              targetYear: Number(props.year),
+              narrative: props.narrative,
+              relationType: props.relationType,
+              yearsSpan: Number(props.yearsSpan),
+              screenX: point.x,
+              screenY: point.y,
+            });
+            map.getCanvas().style.cursor = 'pointer';
+            return;
+          }
+        }
+
         const connLayers = ['mira-event-connections-hit', 'mira-event-connections-glow'].filter((id) => map.getLayer(id));
         if (connLayers.length > 0) {
           const connFeatures = map.queryRenderedFeatures(bbox, { layers: connLayers });
@@ -1527,6 +1662,8 @@ const MapLibreAtlasPrototype = ({
       if (map.getLayer('mira-event-clusters')) map.on('click', 'mira-event-clusters', handleClusterClick);
       if (map.getLayer('mira-event-cluster-count')) map.on('click', 'mira-event-cluster-count', handleClusterClick);
       if (map.getLayer('mira-event-connections-hit')) map.on('click', 'mira-event-connections-hit', handleConnectionClick);
+      if (map.getLayer('mira-event-connection-endpoints-point')) map.on('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
+      if (map.getLayer('mira-event-connection-endpoints-label')) map.on('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
       if (map.getLayer('mira-political-fill')) map.on('click', 'mira-political-fill', handlePolityClick);
       map.on('click', handleBackgroundClick);
 
@@ -1545,6 +1682,8 @@ const MapLibreAtlasPrototype = ({
         if (map.getLayer('mira-event-clusters')) map.off('click', 'mira-event-clusters', handleClusterClick);
         if (map.getLayer('mira-event-cluster-count')) map.off('click', 'mira-event-cluster-count', handleClusterClick);
         if (map.getLayer('mira-event-connections-hit')) map.off('click', 'mira-event-connections-hit', handleConnectionClick);
+        if (map.getLayer('mira-event-connection-endpoints-point')) map.off('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
+        if (map.getLayer('mira-event-connection-endpoints-label')) map.off('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
         if (map.getLayer('mira-political-fill')) map.off('click', 'mira-political-fill', handlePolityClick);
         map.off('click', handleBackgroundClick);
       };
@@ -1647,6 +1786,12 @@ const MapLibreAtlasPrototype = ({
     const activeId = hoveredEvent?.id || selectedMapEvent?.id || null;
     const connGeoJson = buildEventConnectionsGeoJson(events, allEvents, activeId);
     source.setData(connGeoJson);
+
+    const endpointsSource = map?.getSource('mira-event-connection-endpoints');
+    if (endpointsSource) {
+      const endpointsGeoJson = buildConnectionEndpointsGeoJson(events, allEvents, activeId);
+      endpointsSource.setData(endpointsGeoJson);
+    }
   }, [allEvents, events, hoveredEvent?.id, mapReady, selectedMapEvent?.id, styleRevision]);
 
   useEffect(() => {
@@ -1716,7 +1861,13 @@ const MapLibreAtlasPrototype = ({
       map.setLayoutProperty('mira-event-photo-beacons', 'visibility', photosVisible ? 'visible' : 'none');
     }
     const connectionsVisible = eventsVisible && (mapLayers?.connections !== false);
-    ['mira-event-connections-glow', 'mira-event-connections-core', 'mira-event-connections-hit'].forEach((id) => {
+    [
+      'mira-event-connections-glow',
+      'mira-event-connections-core',
+      'mira-event-connections-hit',
+      'mira-event-connection-endpoints-point',
+      'mira-event-connection-endpoints-label',
+    ].forEach((id) => {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', connectionsVisible ? 'visible' : 'none');
     });
     const isCitiesVisible = mapLayers ? (mapLayers.cities !== false && citiesVisible) : citiesVisible;
@@ -2176,7 +2327,7 @@ const MapLibreAtlasPrototype = ({
         </div>
       )}
 
-      {(hoveredConnection || selectedConnection) && !selectedMapEvent && (() => {
+      {(hoveredConnection || selectedConnection) && (!selectedMapEvent || Boolean(selectedConnection)) && (() => {
         const conn = selectedConnection || hoveredConnection;
         const isSelected = Boolean(selectedConnection);
         return (
@@ -2214,12 +2365,26 @@ const MapLibreAtlasPrototype = ({
             </div>
 
             <div className="maplibre-prototype__connection-events">
-              <div className="maplibre-prototype__connection-event-pill">
+              <div
+                className="maplibre-prototype__connection-event-pill is-clickable"
+                onClick={() => {
+                  const ev = (allEvents || []).find((e) => String(e.id) === String(conn.sourceId));
+                  if (ev) navigateToHistoricalEvent(ev);
+                }}
+                title="Перейти к первому событию"
+              >
                 <span className="maplibre-prototype__connection-event-year">{formatHistoricalYear(conn.sourceYear)}</span>
                 <strong>{conn.sourceTitle}</strong>
               </div>
               <div className="maplibre-prototype__connection-arrow">➔</div>
-              <div className="maplibre-prototype__connection-event-pill">
+              <div
+                className="maplibre-prototype__connection-event-pill is-clickable"
+                onClick={() => {
+                  const ev = (allEvents || []).find((e) => String(e.id) === String(conn.targetId));
+                  if (ev) navigateToHistoricalEvent(ev);
+                }}
+                title="Перейти ко второму событию"
+              >
                 <span className="maplibre-prototype__connection-event-year">{formatHistoricalYear(conn.targetYear)}</span>
                 <strong>{conn.targetTitle}</strong>
               </div>
@@ -2237,26 +2402,20 @@ const MapLibreAtlasPrototype = ({
                   className="maplibre-prototype__connection-btn"
                   onClick={() => {
                     const ev = (allEvents || []).find((e) => String(e.id) === String(conn.sourceId));
-                    if (ev) {
-                      setSelectedMapEvent(ev);
-                      onSelectEventRef.current?.(ev);
-                    }
+                    if (ev) navigateToHistoricalEvent(ev);
                   }}
                 >
-                  К первому событию
+                  ⏳ К событию {formatHistoricalYear(conn.sourceYear)}
                 </button>
                 <button
                   type="button"
-                  className="maplibre-prototype__connection-btn"
+                  className="maplibre-prototype__connection-btn maplibre-prototype__connection-btn--primary"
                   onClick={() => {
                     const ev = (allEvents || []).find((e) => String(e.id) === String(conn.targetId));
-                    if (ev) {
-                      setSelectedMapEvent(ev);
-                      onSelectEventRef.current?.(ev);
-                    }
+                    if (ev) navigateToHistoricalEvent(ev);
                   }}
                 >
-                  Ко второму событию
+                  ⏳ Перенестись в {formatHistoricalYear(conn.targetYear)} →
                 </button>
               </div>
             )}
@@ -2354,10 +2513,9 @@ const MapLibreAtlasPrototype = ({
                         key={targetEv.id}
                         className="maplibre-prototype__event-card-relation-row"
                         onClick={() => {
-                          setSelectedMapEvent(targetEv);
-                          onSelectEventRef.current?.(targetEv);
+                          navigateToHistoricalEvent(targetEv);
                         }}
-                        title={`Перейти к событию: ${targetEv.title}`}
+                        title={`Перейти к событию: ${targetEv.title} (${formatHistoricalYear(targetEv.year)})`}
                       >
                         <div className="maplibre-prototype__event-card-relation-top">
                           <strong>{targetEv.title} ({formatHistoricalYear(targetEv.year)})</strong>

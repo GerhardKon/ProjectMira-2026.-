@@ -1113,6 +1113,32 @@
   color: #ffffff;
 }
 
+.maplibre-prototype__connection-btn--primary {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.45));
+  border-color: rgba(245, 158, 11, 0.7);
+  color: #fffbeb;
+  font-weight: 700;
+}
+
+.maplibre-prototype__connection-btn--primary:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.55), rgba(217, 119, 6, 0.65));
+  border-color: #fbbf24;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.4);
+}
+
+.maplibre-prototype__connection-event-pill.is-clickable {
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.maplibre-prototype__connection-event-pill.is-clickable:hover {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
 /* Event Card Relations in Selected State */
 .maplibre-prototype__event-card-relations {
   display: flex;

@@ -2,6 +2,7 @@ import {
   eventFeatureCollection,
   createMarkerIcon,
   createClusterBadgeIcon,
+  createLinkedEndpointIcon,
   ensureEventMarkerImages,
 } from './eventMarkers';
 
@@ -134,8 +135,18 @@ describe('MapLibre Event Markers & Icons', () => {
     });
   });
 
+  describe('createLinkedEndpointIcon', () => {
+    it('creates a high-resolution glowing linked endpoint icon for connected events', () => {
+      const icon = createLinkedEndpointIcon();
+      expect(icon).not.toBeNull();
+      expect(icon.width).toBeGreaterThanOrEqual(1);
+      expect(icon.height).toBeGreaterThanOrEqual(1);
+      expect(icon.data).toBeDefined();
+    });
+  });
+
   describe('ensureEventMarkerImages', () => {
-    it('adds amber, cyan, and cluster badge marker images to map when missing', () => {
+    it('adds amber, cyan, linked, and cluster badge marker images to map when missing', () => {
       const images = new Map();
       const mockMap = {
         hasImage: jest.fn((id) => images.has(id)),
@@ -146,6 +157,7 @@ describe('MapLibre Event Markers & Icons', () => {
 
       expect(mockMap.hasImage).toHaveBeenCalledWith('mira-marker-amber');
       expect(mockMap.hasImage).toHaveBeenCalledWith('mira-marker-cyan');
+      expect(mockMap.hasImage).toHaveBeenCalledWith('mira-marker-linked');
       expect(mockMap.hasImage).toHaveBeenCalledWith('mira-cluster-badge');
       expect(mockMap.hasImage).toHaveBeenCalledWith('mira-city-beacon');
       expect(mockMap.addImage).toHaveBeenCalledWith(
@@ -155,6 +167,11 @@ describe('MapLibre Event Markers & Icons', () => {
       );
       expect(mockMap.addImage).toHaveBeenCalledWith(
         'mira-marker-cyan',
+        expect.any(Object),
+        { pixelRatio: 2 }
+      );
+      expect(mockMap.addImage).toHaveBeenCalledWith(
+        'mira-marker-linked',
         expect.any(Object),
         { pixelRatio: 2 }
       );
@@ -174,6 +191,7 @@ describe('MapLibre Event Markers & Icons', () => {
       const images = new Map([
         ['mira-marker-amber', {}],
         ['mira-marker-cyan', {}],
+        ['mira-marker-linked', {}],
         ['mira-cluster-badge', {}],
         ['mira-city-beacon', {}],
       ]);

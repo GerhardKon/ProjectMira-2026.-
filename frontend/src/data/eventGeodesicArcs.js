@@ -3,6 +3,8 @@
 // Renders smooth curved historical connections between related events across the globe.
 
 import { getHistoricalConnectionNarrative } from './eventConnectionNarratives';
+import { formatHistoricalYear } from './timelinePeriods';
+import { getEventMedia } from './historicalMediaRegistry';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -182,5 +184,118 @@ export function buildEventConnectionsGeoJson(visibleEvents = [], allEvents = [],
   return {
     type: "FeatureCollection",
     features,
+  };
+}
+
+/**
+ * Builds a GeoJSON FeatureCollection of Point features representing endpoints of connections.
+ * Identifies any "remote / inter-epoch" endpoint that is connected to an active or visible event
+ * but does not exist in visibleEvents (outside current temporal window).
+ * This ensures no connection line terminates in empty space!
+ *
+ * @param {Array<Object>} visibleEvents - Currently active/visible events in temporal window
+ * @param {Array<Object>|Map} allEvents - Complete atlas event collection
+ * @param {string|number|null} activeEventId - Selected or hovered event ID
+ * @returns {{ type: "FeatureCollection", features: Array<Object> }}
+ */
+export function buildConnectionEndpointsGeoJson(visibleEvents = [], allEvents = [], activeEventId = null) {
+  const allEventsMap = allEvents instanceof Map
+    ? allEvents
+    : new Map((allEvents || []).map((e) => [String(e.id), e]));
+
+  const visibleMap = new Map((visibleEvents || []).map((e) => [String(e.id), e]));
+  const endpointsMap = new Map();
+  const activeIdStr = activeEventId != null ? String(activeEventId) : null;
+
+  const registerEndpoint = (remoteEvent, originEvent, isExplicitActive = false) => {
+    if (!remoteEvent || !originEvent) return;
+    const remoteId = String(remoteEvent.id);
+    // If the endpoint is already rendered as a regular visible event marker, skip creating a duplicate
+    if (visibleMap.has(remoteId)) return;
+
+    const lng = Number(remoteEvent.longitude);
+    const lat = Number(remoteEvent.latitude);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return;
+
+    if (endpointsMap.has(remoteId)) return;
+
+    const narrativeData = getHistoricalConnectionNarrative(originEvent, remoteEvent);
+    const media = getEventMedia(remoteEvent);
+    const imageUrl = remoteEvent.imageUrl || remoteEvent.image || media?.imageUrl || '';
+    const imageCaption = remoteEvent.imageCaption || media?.imageCaption || remoteEvent.title || '';
+    const formattedYear = formatHistoricalYear(remoteEvent.year);
+    const originFormattedYear = formatHistoricalYear(originEvent.year);
+
+    endpointsMap.set(remoteId, {
+      type: "Feature",
+      id: `remote-endpoint-${remoteId}`,
+      properties: {
+        eventId: remoteId,
+        title: remoteEvent.title || "Историческое событие",
+        year: remoteEvent.year,
+        formattedYear,
+        labelText: `🔗 ${remoteEvent.title || "Событие"} (${formattedYear})`,
+        locationName: remoteEvent.mapAnchorLocationName || remoteEvent.locationName || remoteEvent.region || "",
+        imageUrl,
+        imageCaption,
+        isRemote: true,
+        originId: String(originEvent.id),
+        originTitle: originEvent.title || "",
+        originYear: originEvent.year,
+        originFormattedYear,
+        relationType: narrativeData.relationType,
+        narrative: narrativeData.narrative,
+        yearsSpan: narrativeData.yearsSpan,
+        active: isExplicitActive,
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [lng, lat],
+      },
+    });
+  };
+
+  // 1. Check connections from visible events
+  for (const event of visibleEvents) {
+    const relatedIds = event.relatedEvents || [];
+    const isEventActive = activeIdStr != null && String(event.id) === activeIdStr;
+    for (const relId of relatedIds) {
+      const relIdStr = String(relId);
+      if (!visibleMap.has(relIdStr)) {
+        if (isEventActive) {
+          const targetEvent = allEventsMap.get(relIdStr);
+          if (targetEvent) {
+            registerEndpoint(targetEvent, event, true);
+          }
+        }
+      }
+    }
+  }
+
+  // 2. If an active event is selected/hovered, ensure all its related remote events have endpoint markers
+  if (activeIdStr) {
+    const activeEvent = visibleMap.get(activeIdStr) || allEventsMap.get(activeIdStr);
+    if (activeEvent && Array.isArray(activeEvent.relatedEvents)) {
+      for (const relId of activeEvent.relatedEvents) {
+        const targetEvent = allEventsMap.get(String(relId));
+        if (targetEvent && !visibleMap.has(String(targetEvent.id))) {
+          registerEndpoint(targetEvent, activeEvent, true);
+        }
+      }
+    }
+
+    // Also check any visible event that refers to the active event
+    for (const [id, event] of allEventsMap.entries()) {
+      if (Array.isArray(event.relatedEvents) && event.relatedEvents.some((r) => String(r) === activeIdStr)) {
+        if (!visibleMap.has(id) && activeEvent) {
+          registerEndpoint(event, activeEvent, true);
+        }
+      }
+    }
+  }
+
+  return {
+    type: "FeatureCollection",
+    features: Array.from(endpointsMap.values()),
   };
 }

@@ -1,6 +1,8 @@
 // eventConnectionNarratives.js
 // Authoritative historical relationship descriptions for connected events on the MIRA globe.
 
+import { formatHistoricalYear } from './timelinePeriods';
+
 /**
  * Normalizes a pair of IDs into an ordered key "minId:::maxId".
  */
@@ -280,6 +282,44 @@ export const EXPLICIT_CONNECTION_NARRATIVES = {
     type: "Инфраструктурная связь",
     text: "Историческое воссоединение Крыма с Россией весной 2014 года потребовало прямого транспортного сообщения с материком, воплотившегося в строительстве 19-километрового Крымского моста через Керченский пролив.",
   },
+
+  // --- Древнейшая история, скифы, сарматы и истоки Руси ---
+  [getPairKey("ru-sarmat-khokhlach-50", "ru-sarmat-filippovka-400")]: {
+    type: "Савромато-сарматская преемственность",
+    text: "Преемственность савромато-сарматского звериного стиля: знаменитые филипповские золотые олени Южного Приуралья (IV в. до н. э.) представляют ранний этап сарматской культуры, традиция которой спустя четыре века нашла отражение в полихромных шедеврах кургана Хохлач (I в. н. э.) на Нижнем Дону.",
+  },
+  [getPairKey("ru-sarmat-filippovka-400", "ru-scythian-pazyryk-500")]: {
+    type: "Скифо-сибирский звериный стиль",
+    text: "Резные золоченые олени Филипповки на Южном Урале и сокровища ледяных курганов Пазырыка на Горном Алтае отражают единый евразийский культурный горизонт и общие космологические представления кочевников раннего железного века.",
+  },
+  [getPairKey("ru-scythian-kul-oba-400", "ru-antique-phanagoria-480")]: {
+    type: "Боспоро-скифский симбиоз",
+    text: "Царский курган Куль-Оба под Пантикапеем и греческий полис Фанагория иллюстрируют глубокий синтез эллинского ювелирного мастерства и скифской аристократической культуры в Причерноморье.",
+  },
+  [getPairKey("ru-antique-panticapaeum-480", "ru-antique-phanagoria-480")]: {
+    type: "Две столицы Боспора",
+    text: "Пантикапей на европейской стороне Керченского пролива и Фанагория на азиатской (Таманской) стороне составляли двойное ядро могущественного Боспорского царства, контролировавшего хлебную торговлю с Элладой.",
+  },
+  [getPairKey("ru-antique-tanais-250", "ru-antique-panticapaeum-480")]: {
+    type: "Торговая фактория Дона",
+    text: "Танаис был основан боспорскими греками из Пантикапея в устье Дона как крайний северо-восточный форпост античной цивилизации для торговли с кочевыми племенами степей Подонья.",
+  },
+  [getPairKey("ru-migration-huns-volga-375", "ru-antique-tanais-250")]: {
+    type: "Великое переселение народов",
+    text: "Форсирование гуннами Волги и разгром Танаиса в 375 году положили начало сокрушительной волне Великого переселения народов, разрушившей античную систему городов Приазовья.",
+  },
+  [getPairKey("ru-rus-ladoga-753", "ru-rus-rurik-862")]: {
+    type: "Истоки древнерусской государственности",
+    text: "Основание Ладоги в 753 году создало ключевой торгово-ремесленный узел на пути «из варяг в греки», куда век спустя, в 862 году, был призван на княжение Рюрик, объединивший северные земли.",
+  },
+  [getPairKey("ru-khazar-sarkel-834", "ru-khazar-itil-750")]: {
+    type: "Оборонительная система Хазарии",
+    text: "Белокаменная крепость Саркел на левом берегу Дона, возведенная при содействии византийских инженеров, защищала сухопутную переправу и западные подступы к волжской столице каганата Итилю.",
+  },
+  [getPairKey("ru-slav-constantinople-860", "ru-rus-ladoga-753")]: {
+    type: "Выход Руси на арену мировой истории",
+    text: "От северных речных гаваней Ладоги древнерусские дружины прошли днепровским путем к Черному морю, совершив знаменитый поход 860 года на Царьград, после которого Русь впервые была официально зафиксирована в византийских источниках.",
+  },
 };
 
 /**
@@ -317,6 +357,8 @@ export function getHistoricalConnectionNarrative(eventA, eventB) {
   // Chronological order
   const [earlier, later] = (eventA.year || 0) <= (eventB.year || 0) ? [eventA, eventB] : [eventB, eventA];
   const delta = Math.abs((eventA.year || 0) - (eventB.year || 0));
+  const earlierYearStr = formatHistoricalYear(earlier.year);
+  const laterYearStr = formatHistoricalYear(later.year);
 
   // Determine thematic relation
   const catsA = new Set(eventA.categories || []);
@@ -328,19 +370,19 @@ export function getHistoricalConnectionNarrative(eventA, eventB) {
 
   if (commonCategories.includes("technology") || commonCategories.includes("ideas") || commonCategories.includes("culture")) {
     relationType = "Научно-культурная преемственность";
-    explanation = "«" + earlier.title + "» (" + earlier.year + " г.) заложило интеллектуальный и технический фундамент, развитие которого привело к событию «" + later.title + "» (" + later.year + " г.).";
+    explanation = "«" + earlier.title + "» (" + earlierYearStr + ") заложило интеллектуальный и технический фундамент, развитие которого привело к событию «" + later.title + "» (" + laterYearStr + ").";
   } else if (commonCategories.includes("politics") || commonCategories.includes("war") || commonCategories.includes("diplomacy")) {
     relationType = "Геополитическое влияние";
-    explanation = "Военно-политические последствия события «" + earlier.title + "» (" + earlier.year + " г.) изменили расстановку сил в регионе и создали предпосылки для «" + later.title + "» (" + later.year + " г.).";
+    explanation = "Военно-политические последствия события «" + earlier.title + "» (" + earlierYearStr + ") изменили расстановку сил в регионе и создали предпосылки для «" + later.title + "» (" + laterYearStr + ").";
   } else if (commonCategories.includes("exploration") || commonCategories.includes("economy")) {
     relationType = "Торгово-географическая связь";
-    explanation = "Экспедиции и торговые маршруты времени «" + earlier.title + "» расширили горизонт мировых связей, связав регион с последующим развитием в «" + later.title + "».";
+    explanation = "Экспедиции и торговые маршруты времени «" + earlier.title + "» (" + earlierYearStr + ") расширили горизонт мировых связей, связав регион с последующим развитием в «" + later.title + "» (" + laterYearStr + ").";
   } else if (delta <= 10) {
     relationType = "Синхронный исторический процесс";
     explanation = "События произошли практически синхронно (разница " + (delta || "менее 1") + " г.), отражая общие кризисные или созидательные процессы мировой истории своего десятилетия.";
   } else {
     relationType = "Историческая взаимосвязь";
-    explanation = "Событие «" + earlier.title + "» (" + earlier.year + " г.) оказало долгосрочное историческое влияние на процессы, кульминацией которых стало «" + later.title + "» (" + later.year + " г., спустя " + delta + " лет).";
+    explanation = "Событие «" + earlier.title + "» (" + earlierYearStr + ") оказало долгосрочное историческое влияние на процессы, кульминацией которых стало «" + later.title + "» (" + laterYearStr + ", спустя " + delta + " лет).";
   }
 
   return {

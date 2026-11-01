@@ -236,6 +236,75 @@ export function createCityBeaconIcon() {
 }
 
 /**
+ * Creates an exquisite glowing portal / linked node icon for historical connection endpoints.
+ * Distinctive dual-ring design with golden radiant halo, dark contrasting rim,
+ * and high-contrast glowing core representing inter-epoch connectivity across the globe.
+ */
+export function createLinkedEndpointIcon() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  const size = 64; // 64x64 at pixelRatio: 2 = 32x32 CSS pixels
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext?.('2d');
+  if (!ctx) {
+    return {
+      width: 1,
+      height: 1,
+      data: new Uint8Array([255, 255, 255, 255]),
+    };
+  }
+
+  const center = size / 2;
+
+  // 1. Soft radiant cosmic glow
+  const glow = ctx.createRadialGradient(center, center, 4, center, center, 30);
+  glow.addColorStop(0, 'rgba(245, 158, 11, 0.85)');
+  glow.addColorStop(0.45, 'rgba(217, 119, 6, 0.40)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(center, center, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. High-contrast dark outer rim
+  ctx.beginPath();
+  ctx.arc(center, center, 16, 0, Math.PI * 2);
+  ctx.fillStyle = '#071018';
+  ctx.fill();
+
+  // 3. Glowing amber orbital ring
+  ctx.beginPath();
+  ctx.arc(center, center, 13, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // 4. Deep contrast inner disc
+  ctx.beginPath();
+  ctx.arc(center, center, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+
+  // 5. White-hot pinpoint core
+  const coreGrad = ctx.createRadialGradient(center, center, 1, center, center, 5.5);
+  coreGrad.addColorStop(0, '#ffffff');
+  coreGrad.addColorStop(0.6, '#fef08a');
+  coreGrad.addColorStop(1, '#f59e0b');
+  ctx.beginPath();
+  ctx.arc(center, center, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+
+  const imgData = ctx.getImageData(0, 0, size, size);
+  return {
+    width: size,
+    height: size,
+    data: imgData.data,
+  };
+}
+
+/**
  * Registers custom high-res glowing circle markers on the MapLibre map instance.
  */
 export function ensureEventMarkerImages(map) {
@@ -248,6 +317,10 @@ export function ensureEventMarkerImages(map) {
     if (!map.hasImage('mira-marker-cyan')) {
       const cyanIcon = createMarkerIcon('#06b6d4', 'rgba(6, 182, 212, 0.50)');
       if (cyanIcon) map.addImage('mira-marker-cyan', cyanIcon, { pixelRatio: 2 });
+    }
+    if (!map.hasImage('mira-marker-linked')) {
+      const linkedIcon = createLinkedEndpointIcon();
+      if (linkedIcon) map.addImage('mira-marker-linked', linkedIcon, { pixelRatio: 2 });
     }
     if (!map.hasImage('mira-cluster-badge')) {
       const clusterBadgeIcon = createClusterBadgeIcon();

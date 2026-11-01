@@ -1,4 +1,8 @@
-import { interpolateGreatCircle, buildEventConnectionsGeoJson } from "./eventGeodesicArcs";
+import {
+  interpolateGreatCircle,
+  buildEventConnectionsGeoJson,
+  buildConnectionEndpointsGeoJson,
+} from "./eventGeodesicArcs";
 
 describe("eventGeodesicArcs - Spherical Geodesic Connections", () => {
   describe("interpolateGreatCircle", () => {
@@ -82,6 +86,66 @@ describe("eventGeodesicArcs - Spherical Geodesic Connections", () => {
       expect(edge.properties.relationType).toBe("Причина и следствие");
       expect(edge.properties.narrative).toContain("Шёлковый путь");
       expect(edge.properties.yearsSpan).toBe(45);
+    });
+  });
+
+  describe("buildConnectionEndpointsGeoJson - Inter-Epoch Endpoint Anchoring", () => {
+    const khokhlach = {
+      id: "ru-sarmat-khokhlach-50",
+      title: "Курган Хохлач — Новочеркасский клад сарматской царицы",
+      year: 50,
+      longitude: 40.083,
+      latitude: 47.417,
+      relatedEvents: ["ru-sarmat-filippovka-400"],
+    };
+
+    const filippovka = {
+      id: "ru-sarmat-filippovka-400",
+      title: "Филипповские курганы — золотые олени кочевников Южного Приуралья",
+      year: -400,
+      longitude: 53.683,
+      latitude: 51.483,
+      relatedEvents: [],
+    };
+
+    it("generates an interactive remote endpoint at target coordinates when connected across epochs", () => {
+      // In year 50 CE, only Khokhlach is in visibleEvents. Filippovka is 450 years prior.
+      const visibleEvents = [khokhlach];
+      const allEvents = [khokhlach, filippovka];
+
+      const endpointsGeoJson = buildConnectionEndpointsGeoJson(visibleEvents, allEvents, "ru-sarmat-khokhlach-50");
+      expect(endpointsGeoJson.features.length).toBe(1);
+
+      const endpoint = endpointsGeoJson.features[0];
+      expect(endpoint.geometry.type).toBe("Point");
+      expect(endpoint.geometry.coordinates).toEqual([53.683, 51.483]);
+      expect(endpoint.properties.eventId).toBe("ru-sarmat-filippovka-400");
+      expect(endpoint.properties.title).toBe(filippovka.title);
+      expect(endpoint.properties.year).toBe(-400);
+      expect(endpoint.properties.formattedYear).toBe("400 год до н. э.");
+      expect(endpoint.properties.labelText).toContain("400 год до н. э.");
+      expect(endpoint.properties.isRemote).toBe(true);
+      expect(endpoint.properties.originId).toBe("ru-sarmat-khokhlach-50");
+      expect(endpoint.properties.relationType).toBe("Савромато-сарматская преемственность");
+      expect(endpoint.properties.narrative).toContain("звериного стиля");
+      expect(endpoint.properties.yearsSpan).toBe(450);
+    });
+
+    it("does not create duplicate remote endpoint when target event is already in visibleEvents", () => {
+      // Both events visible in same temporal window
+      const visibleEvents = [khokhlach, filippovka];
+      const allEvents = [khokhlach, filippovka];
+
+      const endpointsGeoJson = buildConnectionEndpointsGeoJson(visibleEvents, allEvents, "ru-sarmat-khokhlach-50");
+      expect(endpointsGeoJson.features.length).toBe(0);
+    });
+
+    it("returns empty feature collection when activeEventId is null and no remote connections are drawn", () => {
+      const visibleEvents = [khokhlach];
+      const allEvents = [khokhlach, filippovka];
+
+      const endpointsGeoJson = buildConnectionEndpointsGeoJson(visibleEvents, allEvents, null);
+      expect(endpointsGeoJson.features.length).toBe(0);
     });
   });
 });
