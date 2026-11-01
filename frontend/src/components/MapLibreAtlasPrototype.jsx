@@ -19,7 +19,7 @@ import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../dat
 import { getEpochCartographyConfig, classifyMapLayer, getLayerVisibilityForYear } from '../data/epochCartographyStyles';
 import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
 import { getSupplementalPolitiesForYear } from '../data/supplementalHistoricalPolities';
-import { buildIndigenousPeoplesGeoJson } from '../data/indigenousPeoplesData';
+import { buildIndigenousPeoplesGeoJson, getIndigenousTribeById } from '../data/indigenousPeoplesData';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
@@ -1573,12 +1573,13 @@ const MapLibreAtlasPrototype = ({
         if (!feature) return;
         event.preventDefault();
         const props = feature.properties || {};
+        const fullTribe = getIndigenousTribeById(props.id) || props;
         clearHoverState(map);
         clearAllTransientHovers();
         clearSelectedState(map);
         setRegionalHint(null);
         setRegionalHintCoords(null);
-        setSelectedTribe(props);
+        setSelectedTribe({ ...fullTribe, ...props });
       };
 
       const handlePolityClick = (event) => {

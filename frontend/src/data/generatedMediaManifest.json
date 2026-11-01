@@ -1,0 +1,238 @@
+{
+  "tribes": [
+    {
+      "id": "tribe-san-bushmen",
+      "success": true,
+      "imageFile": "tribe-san-bushmen.jpg",
+      "videoFile": "tribe-san-bushmen.mp4",
+      "caption": "Наскальная живопись бушменов сан в Драконовых горах (ЮАР)",
+      "attribution": "Всемирное наследие ЮНЕСКО"
+    },
+    {
+      "id": "tribe-pygmies-mbuti",
+      "success": true,
+      "imageFile": "tribe-pygmies-mbuti.jpg",
+      "videoFile": "tribe-pygmies-mbuti.mp4",
+      "caption": "Охотники пигмеев мбути в дождевом лесу Итури (Конго)",
+      "attribution": "Американский музей естественной истории"
+    },
+    {
+      "id": "tribe-bantu-expansion",
+      "success": true,
+      "imageFile": "tribe-bantu-expansion.jpg",
+      "videoFile": "tribe-bantu-expansion.mp4",
+      "caption": "Терракотовая голова культуры Нок — эпоха ранней металлургии Африки",
+      "attribution": "Национальный музей Нигерии"
+    },
+    {
+      "id": "tribe-dogon",
+      "success": true,
+      "imageFile": "tribe-dogon.jpg",
+      "videoFile": "tribe-dogon.mp4",
+      "caption": "Традиционное селение догонов у подножия уступа Бандиагара (Мали)",
+      "attribution": "ЮНЕСКО"
+    },
+    {
+      "id": "tribe-tuareg",
+      "success": true,
+      "imageFile": "tribe-tuareg.jpg",
+      "videoFile": "tribe-tuareg.mp4",
+      "caption": "Караван туарегов в песках Сахары",
+      "attribution": "Архив географических экспедиций"
+    },
+    {
+      "id": "tribe-maasai",
+      "success": true,
+      "imageFile": "tribe-maasai.jpg",
+      "videoFile": "tribe-maasai.mp4",
+      "caption": "Воины-мораны народа масаи в саванне Восточной Африки",
+      "attribution": "Национальные парки Кении"
+    },
+    {
+      "id": "tribe-iroquois",
+      "success": true,
+      "imageFile": "tribe-iroquois.jpg",
+      "videoFile": "tribe-iroquois.mp4",
+      "caption": "Традиционный длинный дом (ганасано) конфедерации Хауденосауни",
+      "attribution": "Музей штата Нью-Йорк"
+    },
+    {
+      "id": "tribe-sioux-lakota",
+      "success": true,
+      "imageFile": "tribe-sioux-lakota.jpg",
+      "videoFile": "tribe-sioux-lakota.mp4",
+      "caption": "Вождь Сидящий Бык (Татанка Ийотаке) — духовный лидер лакота (1885 г.)",
+      "attribution": "Библиотека Конгресса США"
+    },
+    {
+      "id": "tribe-inuit",
+      "success": false,
+      "error": "No search results for Inukshuk Foxe Peninsula"
+    },
+    {
+      "id": "tribe-navajo",
+      "success": true,
+      "imageFile": "tribe-navajo.jpg",
+      "videoFile": "tribe-navajo.mp4",
+      "caption": "Мастерица навахо за традиционным ткацким станком (1904 г.)",
+      "attribution": "Библиотека Конгресса США"
+    },
+    {
+      "id": "tribe-pueblo-anasazi",
+      "success": true,
+      "imageFile": "tribe-pueblo-anasazi.jpg",
+      "videoFile": "tribe-pueblo-anasazi.mp4",
+      "caption": "Скальный дворец Пуэбло в каньоне Меса-Верде (Колорадо, ЮНЕСКО)",
+      "attribution": "Служба национальных парков США"
+    },
+    {
+      "id": "tribe-tupi-guarani",
+      "success": true,
+      "imageFile": "tribe-tupi-guarani.jpg",
+      "videoFile": "tribe-tupi-guarani.mp4",
+      "caption": "Портрет коренного воина Бразилии кисти Альберта Экхаута (1641 г.)",
+      "attribution": "Национальный музей Дании"
+    },
+    {
+      "id": "tribe-yanomami",
+      "success": true,
+      "imageFile": "tribe-yanomami.jpg",
+      "videoFile": "tribe-yanomami.mp4",
+      "caption": "Круговое общинное жилище шабоно народа яномами в тропическом лесу",
+      "attribution": "Фонд сохранения амазонских племен"
+    },
+    {
+      "id": "tribe-mapuche",
+      "success": true,
+      "imageFile": "tribe-mapuche.jpg",
+      "videoFile": "tribe-mapuche.mp4",
+      "caption": "Деревянные ритуальные изваяния чемамуль народа мапуче (Чили)",
+      "attribution": "Национальный исторический музей Чили"
+    },
+    {
+      "id": "tribe-khanty-mansi",
+      "success": false,
+      "error": "No search results for Khanty storage shed"
+    },
+    {
+      "id": "tribe-evenks-tungus",
+      "success": false,
+      "error": "No valid JPEG/PNG for query \"Tungus shaman 1908\""
+    },
+    {
+      "id": "tribe-chukchi",
+      "success": false,
+      "error": "No valid JPEG/PNG for query \"Chukchi family 1913\""
+    },
+    {
+      "id": "tribe-nenets",
+      "success": false,
+      "error": "No valid JPEG/PNG for query \"Nenets reindeer Yamal\""
+    },
+    {
+      "id": "tribe-aboriginal-australia",
+      "success": true,
+      "imageFile": "tribe-aboriginal-australia.jpg",
+      "videoFile": "tribe-aboriginal-australia.mp4",
+      "caption": "Священная наскальная живопись Убирр аборигенов Арнемленда (ЮНЕСКО)",
+      "attribution": "Национальный парк Какаду"
+    },
+    {
+      "id": "tribe-polynesians",
+      "success": true,
+      "imageFile": "tribe-polynesians.jpg",
+      "videoFile": "tribe-polynesians.mp4",
+      "caption": "Традиционное двухкорпусное океанское каноэ вака полинезийских навигаторов",
+      "attribution": "Полинезийское общество мореплавателей"
+    },
+    {
+      "id": "tribe-maori",
+      "success": true,
+      "imageFile": "tribe-maori.jpg",
+      "videoFile": "tribe-maori.mp4",
+      "caption": "Резной деревянный дом собраний варенуи маори с узорами манаиа",
+      "attribution": "Музей Новой Зеландии Те Папа Тонгарева"
+    }
+  ],
+  "polities": [
+    {
+      "id": "aksum",
+      "success": false,
+      "error": "No search results for Northern Stele Park Aksum"
+    },
+    {
+      "id": "nubia",
+      "success": true,
+      "imageFile": "nubia.jpg",
+      "videoFile": "nubia.mp4",
+      "caption": "Пирамиды царства Куш и Мероэ в Нубийской пустыне (ЮНЕСКО)",
+      "attribution": "Суданская служба древностей"
+    },
+    {
+      "id": "garamantes",
+      "success": true,
+      "imageFile": "garamantes.jpg",
+      "videoFile": "garamantes.mp4",
+      "caption": "Руины столицы Гарамантиды — города Гарама в оазисе Вади-эль-Аджаль",
+      "attribution": "ЮНЕСКО / Департамент древностей Ливии"
+    },
+    {
+      "id": "ghana_wagadou",
+      "success": false,
+      "error": "No search results for Koumbi Saleh ruins"
+    },
+    {
+      "id": "mali_empire",
+      "success": false,
+      "error": "No search results for Djinguereber Mosque"
+    },
+    {
+      "id": "classic_maya",
+      "success": true,
+      "imageFile": "classic_maya.jpg",
+      "videoFile": "classic_maya.mp4",
+      "caption": "Храм Великого Ягуара (Храм I) в Тикале — столице Мутульского царства майя",
+      "attribution": "Национальный парк Тикаль / ЮНЕСКО"
+    },
+    {
+      "id": "teotihuacan",
+      "success": true,
+      "imageFile": "teotihuacan.jpg",
+      "videoFile": "teotihuacan.mp4",
+      "caption": "Пирамида Солнца в священном городе Теотиуакан (Мексика)",
+      "attribution": "Национальный институт антропологии и истории (INAH)"
+    },
+    {
+      "id": "tiwanaku_state",
+      "success": true,
+      "imageFile": "tiwanaku_state.jpg",
+      "videoFile": "tiwanaku_state.mp4",
+      "caption": "Монолитные Врата Солнца церемониального центра Тиуанако (Боливия)",
+      "attribution": "Министерство культур Боливии"
+    },
+    {
+      "id": "moche_culture",
+      "success": true,
+      "imageFile": "moche_culture.jpg",
+      "videoFile": "moche_culture.mp4",
+      "caption": "Грандиозная адобовая пирамида Уака-дель-Соль культуры Моче (Перу)",
+      "attribution": "Археологический комплекс Уакас-де-Моче"
+    },
+    {
+      "id": "gokturk_khaganate",
+      "success": true,
+      "imageFile": "gokturk_khaganate.jpg",
+      "videoFile": "gokturk_khaganate.mp4",
+      "caption": "Каменная стела с древнетюркскими рунами принца Кюль-тегина в долине Орхона",
+      "attribution": "Институт истории и археологии АН Монголии"
+    },
+    {
+      "id": "aztec_empire",
+      "success": true,
+      "imageFile": "aztec_empire.jpg",
+      "videoFile": "aztec_empire.mp4",
+      "caption": "Монолитный Камень Солнца (Ацтекский календарный диск) из Темпло Майор",
+      "attribution": "Национальный музей антропологии (Мехико)"
+    }
+  ]
+}

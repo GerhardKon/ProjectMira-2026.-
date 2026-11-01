@@ -45,7 +45,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Грандиозный массив наскальной живописи Драконовых гор и плато Твифелфонтейн (ЮНЕСКО). Трикстерские мифы о богомоле Цагне, ритуальные трансовые танцы исцеления вокруг костра («танец жирафа»).",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/San_rock_art_Drakensberg.jpg/1280px-San_rock_art_Drakensberg.jpg",
+      "/media/indigenous/tribe-san-bushmen.jpg",
+    videoUrl: "/media/indigenous/tribe-san-bushmen.mp4",
     imageCaption:
       "Полихромная наскальная живопись бушменов сан с изображением священных антилоп канна и танцоров (Драконовы горы / ЮНЕСКО)",
     imageAttribution: "Всемирное наследие ЮНЕСКО / Парк Дракенсберг",
@@ -71,7 +72,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Уникальное полифоническое хоровое пение без слов с техникой йодля, признанное ЮНЕСКО шедевром нематериального наследия («песни Молимо» для пробуждения духа Леса), легкие купольные хижины из прутьев и листьев монгонго.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Mbuti_pygmies_Ituri_1930.jpg/1280px-Mbuti_pygmies_Ituri_1930.jpg",
+      "/media/indigenous/tribe-pygmies-mbuti.jpg",
+    videoUrl: "/media/indigenous/tribe-pygmies-mbuti.mp4",
     imageCaption:
       "Архивная фотография охотников народа мбути с традиционными луками и сетями в лесу Итури (Конго, ок. 1930 г.)",
     imageAttribution: "Американский музей естественной истории / Музейный архив",
@@ -97,7 +99,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Распространение железоделательного мастерства, терракотовые статуэтки культуры Уреве, сложные ритуальные маски предков и клановая система почитания духов земли.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Luba_shankadi_neckrest.jpg/800px-Luba_shankadi_neckrest.jpg",
+      "/media/indigenous/tribe-bantu-expansion.jpg",
+    videoUrl: "/media/indigenous/tribe-bantu-expansion.mp4",
     imageCaption:
       "Резной деревянный церемониальный подголовник мастеров банту (культура Луба, Центральная Африка)",
     imageAttribution: "Королевский музей Центральной Африки (Тервюрен)",
@@ -123,7 +126,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Глинобитные многоярусные зернохранилища с коническими соломенными крышами, общинный дом старейшин того-на с низкой крышей, знаменитые антропоморфные ритуальные маски канага и многометровые маски сириге.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Bandiagara_Dogon_village.jpg/1280px-Bandiagara_Dogon_village.jpg",
+      "/media/indigenous/tribe-dogon.jpg",
+    videoUrl: "/media/indigenous/tribe-dogon.mp4",
     imageCaption:
       "Деревня догонов с глиняными амбарами под отвесным 500-метровым обрывом уступа Бандиагара (Мали / ЮНЕСКО)",
     imageAttribution: "Всемирное наследие ЮНЕСКО / Культурный ландшафт Бандиагара",
@@ -149,7 +153,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Мастерство верховой езды на мехари (белых верблюдах), мечи такуба с крестовидными эфесами, серебряные ювелирные амулеты «Южный крест» (крест Агадеса) и поэтические собрания ахаль.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Tuareg_caravan_Sahara.jpg/1280px-Tuareg_caravan_Sahara.jpg",
+      "/media/indigenous/tribe-tuareg.jpg",
+    videoUrl: "/media/indigenous/tribe-tuareg.mp4",
     imageCaption:
       "Караван туарегов в синих покрывалах пересекает дюны Эрг-Шебби в лучах заката",
     imageAttribution: "Архив этнографических экспедиций Сахары",
@@ -175,7 +180,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Танец прыжков адуму («прыжковый танец воинов»), яркие алые накидки шука, бисерные ожерелья и браслеты со сложными геометрическими кодами статуса, круглые укрепленные деревни бома из колючего кустарника.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Maasai_warriors_Kenya.jpg/1280px-Maasai_warriors_Kenya.jpg",
+      "/media/indigenous/tribe-maasai.jpg",
+    videoUrl: "/media/indigenous/tribe-maasai.mp4",
     imageCaption:
       "Воины-мораны народа масаи в традиционных алых одеяниях шука с копьями на фоне саванны Серенгети",
     imageAttribution: "Национальные парки Кении и Танзании",
@@ -205,7 +211,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Длинные дома из коры вяза (до 60 м длиной), пояса из священных раковин вампум, служившие дипломатическими договорами и исторической летописью, деревянные маски Ложных Лиц («Общество Ложных Лиц»).",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Hiawatha_Belt.svg/1280px-Hiawatha_Belt.svg.png",
+      "/media/indigenous/tribe-iroquois.jpg",
+    videoUrl: "/media/indigenous/tribe-iroquois.mp4",
     imageCaption:
       "Пояс Гайаваты из бусин вампум — символ священного союза пяти наций Лиги Хауденосауни под кроной Древа Мира",
     imageAttribution: "Совет вождей Хауденосауни / Смитсоновский национальный музей американских индейцев",
@@ -231,7 +238,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Конические переносные палатки типи из бизоньих шкур, священный Танец Солнца (Wiwaŋyaŋg Wačhípi), головные уборы из перьев орла за боевые подвиги, летописи на шкурах («счет зим»).",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Sitting_Bull_in_feathered_war_bonnet_by_DF_Barry_1885.jpg/800px-Sitting_Bull_in_feathered_war_bonnet_by_DF_Barry_1885.jpg",
+      "/media/indigenous/tribe-sioux-lakota.jpg",
+    videoUrl: "/media/indigenous/tribe-sioux-lakota.mp4",
     imageCaption:
       "Верховный вождь и духовный лидер народа лакота Татанка Ийотаке (Сидящий Бык) в военном уборе (архивное фото 1885 г.)",
     imageAttribution: "Смитсоновский институт / Библиотека Конгресса США",
@@ -257,7 +265,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Снежные купольные хижины иглу, каменные навигационные ориентиры инуксук в форме человека, теплая глухая одежда парка и анорак из шкур нерпы и песца, миниатюрная резьба по клыку моржа.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Inukshuk_Foxe_Peninsula.jpg/1280px-Inukshuk_Foxe_Peninsula.jpg",
+      "/media/indigenous/tribe-inuit.jpg",
+    videoUrl: "/media/indigenous/tribe-inuit.mp4",
     imageCaption:
       "Традиционный каменный инуксук на скалистом мысе полуострова Фокс (Баффинова Земля, Канадская Арктика)",
     imageAttribution: "Канадский музей истории / Национальные парки Канады",
@@ -283,7 +292,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Шедевры ткачества шерстяных ковров с геометрическими узорами, священная живопись цветным песком (для целительных церемоний Синг), бирюзовые украшения в серебре, восьмиугольные деревянно-глиняные жилища хоганы.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Navajo_weaver_1904.jpg/1280px-Navajo_weaver_1904.jpg",
+      "/media/indigenous/tribe-navajo.jpg",
+    videoUrl: "/media/indigenous/tribe-navajo.mp4",
     imageCaption:
       "Мастерица навахо за традиционным ткацким станком возле хогана в каньоне де Шейи (фото Эдварда Кёртиса, 1904 г.)",
     imageAttribution: "Библиотека Конгресса США / Коллекция Эдварда С. Кёртиса",
@@ -309,7 +319,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Скальный дворец Меса-Верде, Пуэбло-Бонито в каньоне Чако (крупнейшее здание Северной Америки до XIX века), круглые церемониальные подземные святилища кивы, изысканная черно-белая полихромная керамика.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Cliff_Palace_Mesa_Verde.jpg/1280px-Cliff_Palace_Mesa_Verde.jpg",
+      "/media/indigenous/tribe-pueblo-anasazi.jpg",
+    videoUrl: "/media/indigenous/tribe-pueblo-anasazi.mp4",
     imageCaption:
       "Многоэтажный скальный каменный город Клифф-Палас (Скальный Дворец) в нише песчаникового каньона Меса-Верде (ЮНЕСКО)",
     imageAttribution: "Служба национальных парков США / ЮНЕСКО",
@@ -339,7 +350,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Селекция культур маниока, арахиса и каучука, изготовление гамаков (ини), филигранное перьевое искусство вождей (короны из перьев туканов и попугаев ара), ритуальные антропофагические обряды преодоления страха смерти.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Albert_Eckhout_Tapuya_1641.jpg/800px-Albert_Eckhout_Tapuya_1641.jpg",
+      "/media/indigenous/tribe-tupi-guarani.jpg",
+    videoUrl: "/media/indigenous/tribe-tupi-guarani.mp4",
     imageCaption:
       "Историческое полотно Альберта Экхаута: воин коренных народов Бразилии с луком и дротиками (1641 г.)",
     imageAttribution: "Национальный музей Дании (Копенгаген)",
@@ -365,7 +377,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Шаманские практики общения с духами природы хекура с использованием священного растительного порошка якоана, плетеные хлопковые гамаки, охота с трубками и ядом кураре.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Yanomami_Shabono_Aerial.jpg/1280px-Yanomami_Shabono_Aerial.jpg",
+      "/media/indigenous/tribe-yanomami.jpg",
+    videoUrl: "/media/indigenous/tribe-yanomami.mp4",
     imageCaption:
       "Аэрофотосъемка круговой общинной хижины шабоно народа яномами среди девственного амазонского леса",
     imageAttribution: "Survival International / Этнографический архив Амазонии",
@@ -391,7 +404,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Деревянные скульптуры предков шемамюль у могильных курганов, ритуальный инструмент культрун (шаманский барабан, символизирующий структуру вселенной), массивные серебряные пекторали трапелакоча.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Chemamyll_statues_Mapuche.jpg/1280px-Chemamyll_statues_Mapuche.jpg",
+      "/media/indigenous/tribe-mapuche.jpg",
+    videoUrl: "/media/indigenous/tribe-mapuche.mp4",
     imageCaption:
       "Монументальные резные деревянные статуи предков шемамюль народа мапуче в предгорьях Анд",
     imageAttribution: "Чилийский музей доколумбова искусства (Сантьяго)",
@@ -421,7 +435,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Священный Медвежий праздник (Медвежьи игрища) с сакральными драматическими песнями и танцами в берестяных масках, орнаментальные узоры из бересты и бисера («заячьи ушки», «рога оленя»), берестяные лодки-калданки.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Khanty_storage_shed_Tobolsk.jpg/1280px-Khanty_storage_shed_Tobolsk.jpg",
+      "/media/indigenous/tribe-khanty-mansi.jpg",
+    videoUrl: "/media/indigenous/tribe-khanty-mansi.mp4",
     imageCaption:
       "Традиционный свайный деревянный лабаз-хранилище хантов для охотничьих припасов в тайге Приобья",
     imageAttribution: "Тобольский историко-архитектурный музей-заповедник",
@@ -447,7 +462,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Конический чум (дю), крытый берестой или оленьими шкурами, изысканные кафтаны с нагрудниками, расшитыми бисером, классический тунгусский шаманизм с ритуальным бубном, символизирующим лодку во вселенной.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Evenk_shaman_1908.jpg/800px-Evenk_shaman_1908.jpg",
+      "/media/indigenous/tribe-evenks-tungus.jpg",
+    videoUrl: "/media/indigenous/tribe-evenks-tungus.mp4",
     imageCaption:
       "Архивная фотография эвенкийского шамана в ритуальном облачении с бубном (экспедиция 1908 г., Енисейская губерния)",
     imageAttribution: "Музей антропологии и этнографии им. Петра Великого (Кунсткамера РАН)",
@@ -473,7 +489,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Яранга — уникальное жилище из деревянных шестов и моржовых шкур с внутренним обогреваемым меховым пологом (чогра), гравировка по моржовому клыку с микроскопической детализацией сцен охоты, пластинчатые доспехи из китового уса и кости.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Chukchi_family_in_front_of_yaranga_1913.jpg/1280px-Chukchi_family_in_front_of_yaranga_1913.jpg",
+      "/media/indigenous/tribe-chukchi.jpg",
+    videoUrl: "/media/indigenous/tribe-chukchi.mp4",
     imageCaption:
       "Семья чукчей возле своей яранги на берегу Берингова пролива (архивное фото 1913 г.)",
     imageAttribution: "Российский этнографический музей (Санкт-Петербург)",
@@ -499,7 +516,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Теплая глухая меховая одежда малица и савики, нарта с дуговыми копыльями, почитание священных идолов острова Вайгач (Хэхэ), берестяные и меховые орнаменты.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Nenets_camp_Yamal.jpg/1280px-Nenets_camp_Yamal.jpg",
+      "/media/indigenous/tribe-nenets.jpg",
+    videoUrl: "/media/indigenous/tribe-nenets.mp4",
     imageCaption:
       "Стойбище ненцев-оленеводов с чумами и упряжками оленей в заснеженной тундре Ямала",
     imageAttribution: "Ассоциация коренных малочисленных народов Севера",
@@ -529,7 +547,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Древнейшая наскальная живопись планеты (Убирр, Наварла Габарнманг), точечная живопись охрой, духовой инструмент диджериду (йидаки), бумеранги и копьеметалки вумера.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Ubirr_rock_art.jpg/1280px-Ubirr_rock_art.jpg",
+      "/media/indigenous/tribe-aboriginal-australia.jpg",
+    videoUrl: "/media/indigenous/tribe-aboriginal-australia.mp4",
     imageCaption:
       "Сакральная наскальная живопись аборигенов в «рентгеновском стиле» в пещерах Убирр (Национальный парк Какаду / ЮНЕСКО)",
     imageAttribution: "Всемирное наследие ЮНЕСКО / Парк Какаду",
@@ -555,7 +574,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Каменные монументы моаи на острове Пасхи (Рапануи), сакральные каменные святилища мараэ, ритуальные татуировки татау, каноэ с аутригерами.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Ahu_Tongariki_sunrise.jpg/1280px-Ahu_Tongariki_sunrise.jpg",
+      "/media/indigenous/tribe-polynesians.jpg",
+    videoUrl: "/media/indigenous/tribe-polynesians.mp4",
     imageCaption:
       "Платформа Аху Тонгарики с 15 монолитными базальтовыми исполинами моаи на восходе солнца (Рапануи / ЮНЕСКО)",
     imageAttribution: "Всемирное наследие ЮНЕСКО / Национальный парк Рапа-Нуи",
@@ -581,7 +601,8 @@ export const INDIGENOUS_PEOPLES = [
     culturalLegacy:
       "Ритуальный боевой танец хака с устрашающей мимикой и высунутым языком (пукана), священное искусство лицевой татуировки та-моко, резьба по дереву с инкрустацией раковинами пауа, нефритовые кулоны тики.",
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Maori_warrior_with_Taiaha_1880s.jpg/800px-Maori_warrior_with_Taiaha_1880s.jpg",
+      "/media/indigenous/tribe-maori.jpg",
+    videoUrl: "/media/indigenous/tribe-maori.mp4",
     imageCaption:
       "Воин народа маори с полным лицевым та-моко и традиционным деревянным копьем-палицей тайаха (архивное фото конца XIX в.)",
     imageAttribution: "Национальная библиотека Новой Зеландии (Те Пуна Матауранга о Аотеароа)",
@@ -630,6 +651,7 @@ export function buildIndigenousPeoplesGeoJson(year) {
       description: p.description,
       culturalLegacy: p.culturalLegacy || "",
       imageUrl: p.imageUrl,
+      videoUrl: p.videoUrl,
       imageCaption: p.imageCaption,
       imageAttribution: p.imageAttribution,
       freefieldPrompt: p.freefieldPrompt,
@@ -646,4 +668,15 @@ export function buildIndigenousPeoplesGeoJson(year) {
     type: "FeatureCollection",
     features
   };
+}
+
+/**
+ * Lookup an indigenous tribe by ID.
+ *
+ * @param {string} id
+ * @returns {object|null}
+ */
+export function getIndigenousTribeById(id) {
+  if (!id) return null;
+  return INDIGENOUS_PEOPLES.find((p) => p.id === id) || null;
 }

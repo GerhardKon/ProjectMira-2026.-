@@ -67,6 +67,15 @@ describe("Indigenous Peoples Dataset & Shapes", () => {
     expect(first.geometry.type).toBe("Point");
     expect(first.properties.markerShape).toMatch(/^(circle|square)$/);
     expect(first.properties.name).toBeDefined();
+    expect(first.properties.imageUrl).toBeDefined();
+    expect(first.properties.videoUrl).toBeDefined();
+  });
+
+  test("resolves tribe by ID with local photo and video media", () => {
+    const pygmies = getIndigenousPeoplesForYear(525).find((p) => p.id === "tribe-pygmies-mbuti");
+    expect(pygmies).toBeDefined();
+    expect(pygmies.imageUrl).toMatch(/\/media\/indigenous\/tribe-pygmies-mbuti\.jpg/);
+    expect(pygmies.videoUrl).toMatch(/\/media\/indigenous\/tribe-pygmies-mbuti\.mp4/);
   });
 });
 
