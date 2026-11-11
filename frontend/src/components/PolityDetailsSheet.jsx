@@ -27,7 +27,6 @@ export const PolityDetailsSheet = ({
     name = 'Территория',
     originalName,
     seshatId,
-    type,
     fromYear,
     toYear,
     color,

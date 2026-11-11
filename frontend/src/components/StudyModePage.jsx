@@ -112,7 +112,6 @@ const StudyModePage = () => {
     }
     navigate('/');
   };
-  const handleExploreMap = handleExploreOnMap;
 
   const accuracyRate = studyHistory?.answered
     ? Math.round((studyHistory.correct / studyHistory.answered) * 100)

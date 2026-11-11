@@ -240,8 +240,8 @@ describe("Global Regional History & Taxonomy", () => {
 
       const l1Names = l1Labels.map((f) => f.properties.name).join(" ");
       expect(l1Names).toMatch(/А Ф Р И К А/);
-      expect(l1Names).toMatch(/С Е В Е Р Н А Я   А М Е Р И К А/);
-      expect(l1Names).toMatch(/Ю Ж Н А Я   А М Е Р И К А/);
+      expect(l1Names).toMatch(/С Е В Е Р Н А Я {3}А М Е Р И К А/);
+      expect(l1Names).toMatch(/Ю Ж Н А Я {3}А М Е Р И К А/);
       expect(l1Names).toMatch(/Е В Р А З И Я/);
       expect(l1Names).toMatch(/А В С Т Р А Л И Я/);
       expect(l1Names).toMatch(/А Н Т А Р К Т И Д А/);

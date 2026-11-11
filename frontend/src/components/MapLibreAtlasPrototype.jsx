@@ -33,9 +33,6 @@ const OPENHISTORICALMAP_STYLE = 'https://www.openhistoricalmap.org/map-styles/ma
 const BOUNDARY_INDEX_URL = '/data/boundaries/index.json';
 const EMPTY_FEATURE_COLLECTION = { type: 'FeatureCollection', features: [] };
 const ROME_CENTER = [12.4964, 41.9028];
-const isRomeCityCamera = (longitude, latitude, zoom) => zoom >= 9.7
-  && Math.abs(longitude - ROME_CENTER[0]) < 1.7
-  && Math.abs(latitude - ROME_CENTER[1]) < 1.15;
 const CITY_ARCHIVE_URL = 'https://www.digitalaugustanrome.org/';
 const boundaryDataCache = new Map();
 const boundaryRequests = new Map();
@@ -1046,10 +1043,6 @@ function applyEpochAdaptivePalette(map, year = 2024) {
       }
     }
   });
-}
-
-function applyDarkMapPalette(map) {
-  applyEpochAdaptivePalette(map, 2024);
 }
 
 function applyHistoricalMapPalette(map) {

@@ -36,7 +36,7 @@ export const StoryTourMode = ({
   onClose,
   autoPlayInterval = 7500,
 }) => {
-  const [selectedTourId, setSelectedTourId] = useState(
+  const [selectedTourId] = useState(
     initialTour?.id || allTours[0]?.id || "alexander-campaigns"
   );
   const currentTour = allTours.find((t) => t.id === selectedTourId) || initialTour || allTours[0];

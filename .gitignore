@@ -50,3 +50,8 @@ manus-webdev.json
 .env
 .env.*
 !.env.example
+
+# AI-agent local rules and workspaces
+.qoder/
+.cursorrules
+.qoderrules

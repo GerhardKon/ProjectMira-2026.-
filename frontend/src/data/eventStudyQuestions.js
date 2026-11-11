@@ -1,7 +1,7 @@
 import { curatedHistoricalEvents } from './curatedEvents';
 import { historicalEvents } from './mockData';
 import { normalizeLegacyEvents } from './legacyEventCorrections';
-import { categoryById, getPrimaryCategory } from './historicalTaxonomy';
+import { getPrimaryCategory } from './historicalTaxonomy';
 import { verifiedHistoricalEventSupplement } from './verifiedHistoricalEventSupplement';
 import { verifiedContextQuestions } from './verifiedContextQuestions';
 

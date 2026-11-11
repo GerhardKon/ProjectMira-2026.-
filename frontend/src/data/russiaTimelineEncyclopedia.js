@@ -8,7 +8,7 @@
  * and academic encyclopedic references.
  */
 
-const source = (label, url) => [{ label, url }];
+
 
 export const russiaTimelineEncyclopedia = [
   {

@@ -22,9 +22,9 @@
 - **Картографический движок (Primary 2D/Globe):** MapLibre GL JS v6 (`maplibre-gl ^6.14.0`) с поддержкой глобусной проекции, кастомных шейдеров и кластеризации.
   - Подложка мира: векторные тайлы **OpenFreeMap**.
   - Детализация древних городов: **OpenHistoricalMap** (автоматический переход при масштабе Рима 30 г. до н. э. / эпоха Августа).
-- **Исторические границы (Polities):** Набор **Cliopatria** (Seshat Global History Databank, CC BY 4.0) — 99 сжатых GeoJSON-пакетов по временным окнам в `frontend/public/data/boundaries/`.
+- **Исторические границы (Polities):** Набор **Cliopatria** (Seshat Global History Databank, CC BY 4.0) — 99 сжатых GeoJSON-пакетов (`*.geojson.gz`) по временным окнам в `frontend/public/data/boundaries/chunks/`; в корне `boundaries/` лежат индекс `index.json` (указывает в `chunks/`) и `ATTRIBUTION.md`.
 - **State Management:** **Кастомный реактивный Store** (`frontend/src/store/useAtlasStore.js` на базе нативного `useSyncExternalStore` из `store/createStore.js`), полностью совместимый по контракту с API Zustand, с локальным кэшированием в `localStorage`.
-- **Архитектурный принцип (Zero-Backend Static Atlas):** Для работы интерактивного атласа бэкенд не требуется. Вся временная математика, фильтрация границ и корпус из **407 уникальных исторических событий** из 10 источников обрабатываются на клиенте.
+- **Архитектурный принцип (Zero-Backend Static Atlas):** Для работы интерактивного атласа бэкенд не требуется. Вся временная математика, фильтрация границ и корпус из **≈1400 уникальных исторических событий** из 11 источников обрабатываются на клиенте.
 
 ---
 
@@ -39,7 +39,7 @@ flowchart TD
     Store -->|Год + Категория| TemporalFilter{temporalDateMath}
     
     TemporalFilter -->|Выбор GeoJSON окна| BoundariesLoader[99 пакетов Cliopatria / public]
-    TemporalFilter -->|Выборка событий| EventCorpus[407 Curated & Supplement Events]
+    TemporalFilter -->|Выборка событий| EventCorpus[≈1400 Curated, Supplement & Russia Eurasia Events]
     TemporalFilter -->|Выборка городов| CityDB[historicalCitiesData.js]
     
     BoundariesLoader -->|Векторные полигоны| MapLibre[MapLibre GL JS v6 Canvas]
@@ -164,28 +164,33 @@ ProjectMira-main/
 │   ├── craco.config.js                # Конфигурация сборки и alias @/
 │   ├── public/
 │   │   └── data/
-│   │       └── boundaries/            # 99 сжатых GeoJSON пакетов Cliopatria
-│   │           ├── index.json         # Индекс временных окон
-│   │           └── ATTRIBUTION.md     # Лицензия CC BY 4.0 (Seshat Databank)
+│   │       └── boundaries/            # Корень: индекс, атрибуция и маска суши/моря
+│   │           ├── index.json         # Индекс 99 временных окон (указывает в chunks/)
+│   │           ├── ATTRIBUTION.md     # Лицензия CC BY 4.0 (Seshat Databank)
+│   │           ├── land-sea-mask.png  # Маска суша/море для палитр эпох
+│   │           └── chunks/            # 99 сжатых GeoJSON пакетов (*.geojson.gz) Cliopatria
 │   ├── scripts/
 │   │   ├── copy-maplibre-worker.cjs   # Подготовка worker assets MapLibre
 │   │   └── buildCliopatriaBoundaries.py # Скрипт сборки GeoJSON из исходного архива
 │   └── src/
-│       ├── App.js                     # Роутер, точка сборки, объединение 407 событий
+│       ├── App.js                     # Роутер, точка сборки, объединение ≈1400 событий
 │       ├── store/
 │       │   ├── useAtlasStore.js       # Центральный реактивный store (время, слои, сущности)
 │       │   └── createStore.js         # Zero-dependency стор на базе useSyncExternalStore
+│       ├── hooks/
+│       │   └── useMapCamera.js        # Управление камерой карты (используется тестами CityHistoryModal)
 │       ├── components/                # UI Компоненты
 │       │   ├── MapLibreAtlasPrototype.jsx # Главный картографический движок (MapLibre v6)
 │       │   ├── Timeline.jsx           # Временная шкала BCE/CE с гистограммой
 │       │   ├── EventModal.jsx         # Модальное окно исторического события
 │       │   ├── CityHistoryModal.jsx   # Досье городов (история, этимология, архивные фото)
+│       │   ├── IndigenousTribeModal.jsx # Карточка племени коренных народов (слой маркеров)
 │       │   ├── PolityDetailsSheet.jsx # Детали империи/политии по клику на полигон
 │       │   ├── HistoryCatalogPanel.jsx# Поиск и фильтрация по 17 категориям
 │       │   ├── StudyModePage.jsx      # Режим тренажера и подготовки к ЕГЭ/ОГЭ
 │       │   ├── StoryTourMode.jsx      # Сюжетные исторические экскурсии
 │       │   └── MapLayerDock.jsx       # Панель переключения слоев (границы, арки, тайлы)
-│       └── data/                      # Исторические датасеты и энциклопедии (407 событий)
+│       └── data/                      # Исторические датасеты и энциклопедии (≈1400 событий)
 │           ├── mockData.js            # Базовые события и новости
 │           ├── curatedEvents.js       # Отобранные и верифицированные события
 │           ├── verifiedHistoricalEventSupplement.js # Проверенные дополнения
@@ -201,6 +206,8 @@ ProjectMira-main/
 │           ├── spatialCountryClassifier.js     # Пространственный классификатор стран
 │           ├── additionalCountryProfiles.js    # Энциклопедические профили стран
 │           ├── eventGeodesicArcs.js   # Геодезические дуги торговых путей и походов
+│           ├── supplementalHistoricalPolities.js # Дополнительные (supplementary) политии
+│           ├── indigenousPeoplesData.js # Племена коренных народов и их геометрические маркеры
 │           ├── timelinePeriods.js     # Определение 8 глобальных исторических эпох
 │           ├── temporalDateMath.js    # Математика и парсинг отрицательных дат (BCE/CE)
 │           └── studyQuestions.js      # Банк тестовых вопросов ЕГЭ/ОГЭ
@@ -217,13 +224,18 @@ ProjectMira-main/
    - 8 макро-эпох: *Древний мир, Античность, Раннее средневековье, Высокое средневековье, Возрождение, Новое время, Индустриальная эпоха, Новейшая история*.
 2. **Динамическая нарезка границ Cliopatria (Seshat):**
    - Полигоны не грузятся одним монолитным файлом на 500 МБ.
-   - Клиент запрашивает легковесный GeoJSON соответствующего временного окна (например, `-0500_to_-0400.geojson`) и применяет внутри MapLibre шейдерный фильтр `['all', ['<=', ['get', 'FromYear'], currentYear], ['>=', ['get', 'ToYear'], currentYear]]`.
+   - Клиент запрашивает легковесный GeoJSON соответствующего временного окна (например, `chunks/bce-0500-0401.geojson.gz`) и применяет внутри MapLibre шейдерный фильтр `['all', ['<=', ['get', 'FromYear'], currentYear], ['>=', ['get', 'ToYear'], currentYear]]`.
 3. **Бесшовный переход в Augustan Rome (OpenHistoricalMap):**
    - При приближении к Риму (координаты `[12.4964, 41.9028]`) при дате около **-30 г. до н. э.** активируется картостиль OpenHistoricalMap, раскрывая античную планировку, форумы и храмы времен Августа.
 4. **Кластеризация событий (Supercluster):**
    - При отдалении камеры события группируются в кластеры с бейджами количества. При наведении всплывает превью событий кластера (`cluster-hover-card`), при клике — камера плавно приближается и раскрывает индивидуальные маркеры.
 5. **Досье городов (`CityHistoryModal.jsx`):**
    - Древние столицы (Рим, Афины, Александрия, Константинополь, Багдад, Москва, Новгород и др.) снабжены глубокой научной этимологией названий («почему так называются»), хроникой эпох и архивными иллюстрациями.
+6. **Дополнительный слой политий и племён коренных народов (геометрические маркеры):**
+   - Помимо полигонов Cliopatria, движок `MapLibreAtlasPrototype.jsx` рендерит дополнительный слой «supplementary polities» / племён коренных народов из `data/supplementalHistoricalPolities.js` и `data/indigenousPeoplesData.js` (`buildIndigenousPeoplesGeoJson`, `getIndigenousTribeById`).
+   - Эти общности показываются не полигонами, а геометрическими маркерами через отдельные слои MapLibre (`mira-indigenous-tribes` → `mira-tribes-aura`, `mira-tribes-circles`, `mira-tribes-squares`, `mira-tribes-labels`), фильтруются по выбранному году и открываются в `IndigenousTribeModal.jsx`.
+7. **Адаптивные палитры эпох и медиа-петли:**
+   - Палитры суши, воды и подписей адаптируются под выбранную эпоху (см. `data/epochCartographyStyles.js`), торговые и военные связи рисуются геодезическими арками (`data/eventGeodesicArcs.js`), а для карточек событий проигрываются сгенерированные медиа-петли из манифеста `data/generatedMediaManifest.json`.
 
 ---
 
@@ -263,4 +275,9 @@ npm run build
 Тестирование картографических и временных модулей:
 ```bash
 npm test -- --watchAll=false
+```
+
+Проверка стиля кода (ESLint 9, flat config `frontend/eslint.config.js`):
+```bash
+npm run lint
 ```
