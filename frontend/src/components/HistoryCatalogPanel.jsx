@@ -66,6 +66,24 @@ const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCate
     onEventSelect?.(event);
   };
 
+  // Клавиатурная навигация по выдаче: стрелки переводят фокус между статьями, Home/End —
+  // к первой и последней, Enter открывает статью (штатное поведение кнопки).
+  const handleResultsKeyDown = (event) => {
+    const items = Array.from(event.currentTarget.querySelectorAll('.catalog-event'));
+    if (!items.length) return;
+    const currentIndex = items.indexOf(document.activeElement);
+    const targets = {
+      ArrowDown: currentIndex + 1,
+      ArrowUp: currentIndex - 1,
+      Home: 0,
+      End: items.length - 1,
+    };
+    const targetIndex = targets[event.key];
+    if (targetIndex === undefined) return;
+    event.preventDefault();
+    items[Math.max(0, Math.min(items.length - 1, targetIndex))].focus();
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -145,7 +163,9 @@ const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCate
 
       {!isNews && <div className="catalog-time-context"><CalendarDays size={13} /> Ближайший к выбранному на глобусе году</div>}
 
-      <div className="catalog-results" aria-live="polite">
+      {!isNews && <p className="sr-only">Результаты подобраны по году на глобусе. Стрелки вверх и вниз переносят фокус между статьями, Home и End — к первой и последней, Enter открывает статью.</p>}
+
+      <div className="catalog-results" aria-live="polite" aria-label="Результаты каталога" onKeyDown={handleResultsKeyDown}>
         {matchingEvents.slice(0, 30).map((event) => {
           const category = getPrimaryCategory(event);
           return (

@@ -21,6 +21,7 @@ import { buildRussianTextFieldExpression, isRussianLabelExpression, localizeMapN
 import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
 import { getSupplementalPolitiesForYear } from '../data/supplementalHistoricalPolities';
 import { buildIndigenousPeoplesGeoJson, getIndigenousTribeById } from '../data/indigenousPeoplesData';
+import { BOUNDARY_INDEX_URL, boundaryChunkUrl, boundaryColdStartPlan, boundaryColdStartProgress } from '../lib/boundaryColdStart';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
@@ -31,7 +32,6 @@ const OPENFREEMAP_DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const publicBasePath = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 setWorkerUrl(`${publicBasePath}/maplibre/maplibre-gl-worker.mjs`);
 const OPENHISTORICALMAP_STYLE = 'https://www.openhistoricalmap.org/map-styles/main/main.json';
-const BOUNDARY_INDEX_URL = '/data/boundaries/index.json';
 const EMPTY_FEATURE_COLLECTION = { type: 'FeatureCollection', features: [] };
 const ROME_CENTER = [12.4964, 41.9028];
 const CITY_ARCHIVE_URL = 'https://www.digitalaugustanrome.org/';
@@ -1265,6 +1265,14 @@ const MapLibreAtlasPrototype = ({
   const [loadedShard, setLoadedShard] = useState(null);
   const [boundaryLoading, setBoundaryLoading] = useState(true);
   const [boundaryError, setBoundaryError] = useState('');
+  // Холодный старт: год первой отрисовки и список boundary-ресурсов, которые уже пришли.
+  // Нужны только для текста «Готовим данные эпохи… N/M» на первом экране.
+  const initialYearRef = useRef(selectedYear);
+  const coldStartLoggedRef = useRef(false);
+  const [resolvedBoundaryUrls, setResolvedBoundaryUrls] = useState([]);
+  const markBoundaryResolved = useCallback((url) => {
+    setResolvedBoundaryUrls((current) => (current.includes(url) ? current : [...current, url]));
+  }, []);
   const [boundariesVisible, setBoundariesVisible] = useState(true);
   const [eventsVisible, setEventsVisible] = useState(true);
   const [citiesVisible, setCitiesVisible] = useState(true);
@@ -1412,6 +1420,13 @@ const MapLibreAtlasPrototype = ({
     () => indexData?.windows?.find((window) => Number(selectedYear) >= window.validFrom && Number(selectedYear) <= window.validTo) || null,
     [indexData, selectedYear],
   );
+  // План первого экрана: индекс + чанк(и) начального года. null, если индекс не читается —
+  // тогда индикатор не показывается, а прежнее состояние загрузки остаётся как было.
+  const coldStartPlan = useMemo(() => boundaryColdStartPlan(indexData, initialYearRef.current), [indexData]);
+  const coldStart = useMemo(
+    () => boundaryColdStartProgress(coldStartPlan, resolvedBoundaryUrls),
+    [coldStartPlan, resolvedBoundaryUrls],
+  );
   const preparedPolities = useMemo(
     () => preparePoliticalFeatures(loadedShard?.data, selectedYear),
     [loadedShard, selectedYear],
@@ -1468,10 +1483,10 @@ const MapLibreAtlasPrototype = ({
   useEffect(() => {
     let active = true;
     loadBoundaryJson(BOUNDARY_INDEX_URL)
-      .then((data) => { if (active) setIndexData(data); })
+      .then((data) => { if (active) { setIndexData(data); markBoundaryResolved(BOUNDARY_INDEX_URL); } })
       .catch((error) => { if (active) setBoundaryError(error.message || 'Не удалось прочитать индекс границ'); });
     return () => { active = false; };
-  }, []);
+  }, [markBoundaryResolved]);
 
   useEffect(() => {
     if (!selectedWindow?.file) {
@@ -1480,20 +1495,25 @@ const MapLibreAtlasPrototype = ({
       return undefined;
     }
     let active = true;
-    const file = `/data/boundaries/${selectedWindow.file}`;
+    const file = boundaryChunkUrl(selectedWindow.file);
     setBoundaryLoading(true);
     setBoundaryError('');
     setLoadedShard(null);
     const requestTimer = window.setTimeout(() => {
       loadBoundaryJson(file)
-        .then((data) => { if (active) { setLoadedShard({ file, data }); setBoundaryLoading(false); } })
+        .then((data) => {
+          if (!active) return;
+          setLoadedShard({ file, data });
+          setBoundaryLoading(false);
+          markBoundaryResolved(file);
+        })
         .catch((error) => { if (active) { setBoundaryError(error.message || 'Исторические границы не загрузились'); setBoundaryLoading(false); } });
     }, 55);
     return () => {
       active = false;
       window.clearTimeout(requestTimer);
     };
-  }, [selectedWindow?.file]);
+  }, [markBoundaryResolved, selectedWindow?.file]);
 
   useEffect(() => {
     if (!mapElementRef.current || mapRef.current) return undefined;
@@ -2073,6 +2093,11 @@ const MapLibreAtlasPrototype = ({
         attachLayerHandlers();
         setMapError('');
         setMapReady(true);
+        // Измерение холодного старта (TODO): отметка времени от старта страницы до первого готового кадра.
+        if (!coldStartLoggedRef.current) {
+          coldStartLoggedRef.current = true;
+          console.debug(`[Atlas] холодный старт: карта готова · performance.now ${performance.now().toFixed(0)} мс`);
+        }
         setStyleRevision((value) => value + 1);
         updateViewport();
       } catch (error) {
@@ -2555,10 +2580,14 @@ const MapLibreAtlasPrototype = ({
   const currentBasemapLabel = baseStyle === 'dark'
     ? `${epochCartography.badge} · ${epochCartography.name}`
     : 'OpenHistoricalMap · датированные тайлы';
+  // Счётчик догружается только на первом экране: как план выполнен, он исчезает навсегда.
+  const coldStartLabel = coldStart && !coldStart.isComplete
+    ? `Готовим данные эпохи… ${coldStart.loaded}/${coldStart.total} · `
+    : '';
   const boundaryMessage = boundaryError
     ? boundaryError
     : boundaryLoading
-      ? `Загружаются исходные полигоны для ${currentYearLabel}…`
+      ? `${coldStartLabel}Загружаются исходные полигоны для ${currentYearLabel}…`
       : preparedPolities.data.features.length
         ? `${preparedPolities.data.features.length} датированных геометрий · Cliopatria`
         : `Нет покрытия Cliopatria для ${currentYearLabel}`;
@@ -2682,6 +2711,9 @@ const MapLibreAtlasPrototype = ({
           <span className="maplibre-prototype__loader" />
           <strong>{mapError ? 'Карта не загрузилась' : 'Подключаем карту Земли'}</strong>
           <small>{mapError || 'Векторные тайлы загружаются независимо от исторических данных.'}</small>
+          {coldStart && !coldStart.isComplete && !mapError && (
+            <span className="maplibre-prototype__cold-start">Готовим данные эпохи… {coldStart.loaded}/{coldStart.total}</span>
+          )}
           {mapError && <a href="https://www.openhistoricalmap.org/" target="_blank" rel="noreferrer">Открыть OpenHistoricalMap</a>}
         </div>
       )}
@@ -3211,12 +3243,17 @@ const MapLibreAtlasPrototype = ({
         <CalendarClock size={13} /> {currentYearLabel} <span>·</span> {boundaryError ? 'Границы недоступны' : `${preparedPolities.data.features.length} исторических геометрий`}
       </div>
 
-      {entryCaption && (
-        <div key={entryCaption.at} className="mira-entry-caption" role="status">
-          <Sparkles size={12} />
-          <span>{entryCaption.titles.join(' · ')}</span>
-        </div>
-      )}
+      {/* Живой регион существует всегда и переживает перемонтирование подписи: так AT точно
+          объявляет новое событие. Отдельный от счётчика .map-events-count на глобусе. */}
+      <div className="mira-entry-live" role="status" aria-live="polite" aria-atomic="true">
+        {entryCaption && (
+          <div key={entryCaption.at} className="mira-entry-caption">
+            <Sparkles size={12} aria-hidden="true" />
+            <span className="sr-only">Новое событие на карте: </span>
+            <span>{entryCaption.titles.join(' · ')}</span>
+          </div>
+        )}
+      </div>
 
       <AiEventVisualizerModal
         event={aiVisualizerEvent}

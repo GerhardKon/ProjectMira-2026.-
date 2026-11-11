@@ -2112,3 +2112,20 @@ body:has(.regional-hint-card) .era-panel-toggle {
   .mira-event-pulse { display: none; }
   .mira-entry-caption { animation: none; }
 }
+
+/* Постоянный живой регион подписи нового события: сам не занимает места,
+   указатель не перехватывает — всё рисует вложенный .mira-entry-caption. */
+.mira-entry-live {
+  position: fixed;
+  inset: auto;
+  pointer-events: none;
+}
+
+/* Счётчик догрузки исторических границ на первом экране (#Готовим данные эпохи). */
+.maplibre-prototype__cold-start {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
