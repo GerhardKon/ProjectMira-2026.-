@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CircleHelp, Compass, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CircleHelp, Compass, Flame, RotateCcw, Sparkles, X } from 'lucide-react';
 import { historicalCategories } from '../data/historicalTaxonomy';
 import { studyQuestions } from '../data/studyQuestions';
 import { eventStudyQuestions } from '../data/eventStudyQuestions';
@@ -49,6 +49,7 @@ const StudyModePage = () => {
   const [answeredCount, setAnsweredCount] = useState(0);
 
   const studyHistory = useAtlasStore((state) => state.studyHistory);
+  const studyStreak = useAtlasStore((state) => state.studyStreak);
   const recordAnswer = useAtlasStore((state) => state.recordAnswer);
   const setSelectedYear = useAtlasStore((state) => state.setSelectedYear);
   const setSelectedEvent = useAtlasStore((state) => state.setSelectedEvent);
@@ -172,6 +173,18 @@ const StudyModePage = () => {
                 <small>Точность</small>
               </div>
             </div>
+            <span className="study-streak-badge" title="Дни занятий подряд">
+              <Flame size={12} /> Серия: {studyStreak?.days || 0} д.
+            </span>
+            {wrongQuestionIds.length > 0 && (
+              <button
+                type="button"
+                className="atlas-button atlas-button-primary study-review-btn"
+                onClick={() => selectCategory('mistakes')}
+              >
+                <RotateCcw size={14} /> Разобрать ошибки ({wrongQuestionIds.length})
+              </button>
+            )}
           </div>
 
           <div className="study-note">

@@ -1,5 +1,6 @@
 import { create } from './createStore';
 import { timelineMinYear, timelineMaxYear } from '../data/timelinePeriods';
+import { nextStreakState, STUDY_STREAK_STORAGE_KEY } from '../data/studyStreak';
 
 const FAVORITES_STORAGE_KEY = 'mira_favorite_event_ids_v1';
 const STUDY_STORAGE_KEY = 'mira_study_history_v1';
@@ -20,6 +21,24 @@ function loadInitialStudyHistory() {
   } catch {
     return { answered: 0, correct: 0, wrongQuestionIds: [], categoryStats: {} };
   }
+}
+
+function loadInitialStudyStreak() {
+  try {
+    const raw = localStorage.getItem(STUDY_STREAK_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { lastDay: null, days: 0 };
+  } catch {
+    return { lastDay: null, days: 0 };
+  }
+}
+
+// Ключ текущего календарного дня в локальном часовом поясе (YYYY-MM-DD).
+function todayDayKey() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export const useAtlasStore = create((set, get) => ({
@@ -95,6 +114,7 @@ export const useAtlasStore = create((set, get) => ({
 
   // Study Mode & Progress Tracking
   studyHistory: loadInitialStudyHistory(),
+  studyStreak: loadInitialStudyStreak(),
   recordAnswer: (questionId, isCorrect, categoryId) => {
     const history = get().studyHistory;
     const wrongIds = new Set(history.wrongQuestionIds || []);
@@ -120,7 +140,14 @@ export const useAtlasStore = create((set, get) => ({
     } catch {
       // storage unavailable
     }
-    set({ studyHistory: nextHistory });
+    // Серия занятий: день засчитывается по первому ответу за день.
+    const nextStreak = nextStreakState(get().studyStreak, todayDayKey());
+    try {
+      localStorage.setItem(STUDY_STREAK_STORAGE_KEY, JSON.stringify(nextStreak));
+    } catch {
+      // storage unavailable
+    }
+    set({ studyHistory: nextHistory, studyStreak: nextStreak });
   },
   resetStudyHistory: () => {
     const fresh = { answered: 0, correct: 0, wrongQuestionIds: [], categoryStats: {} };

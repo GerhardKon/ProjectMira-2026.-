@@ -89,10 +89,18 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
 
   const shareEvent = async () => {
     const text = `${event.title} — ${eventDate}${event.locationName ? ` · ${event.locationName}` : ''}`;
+    // Глубокая ссылка «событие + год + полития»: ?event=<id>&year=<год>&polity=<ид>.
+    // Старый формат «только событие» остаётся частным случаем: year/polity необязательны.
+    const shareParams = new URLSearchParams();
+    if (event.id !== undefined && event.id !== null) shareParams.set('event', String(event.id));
+    if (Number.isFinite(event.year)) shareParams.set('year', String(event.year));
+    const primaryPolityId = Array.isArray(event.polityIds) ? event.polityIds.find(Boolean) : null;
+    if (primaryPolityId) shareParams.set('polity', String(primaryPolityId));
+    const shareUrl = `${window.location.origin}${window.location.pathname}${shareParams.toString() ? `?${shareParams}` : ''}`;
     try {
-      if (navigator.share) await navigator.share({ title: event.title, text, url: window.location.href });
+      if (navigator.share) await navigator.share({ title: event.title, text, url: shareUrl });
       else {
-        await navigator.clipboard.writeText(`${text}\n${window.location.href}`);
+        await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
         setShareState('copied');
         window.setTimeout(() => setShareState('idle'), 1800);
       }

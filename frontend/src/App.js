@@ -17,6 +17,7 @@ import CityHistoryModal from './components/CityHistoryModal';
 import IndigenousTribeModal from './components/IndigenousTribeModal';
 import { getCityById } from './data/historicalCitiesData';
 import { storyTours } from './data/storyToursData';
+import { pickDailyEvent, dailyStoryPool, dailyStoryDateKey, DAILY_STORY_DISMISS_KEY } from './data/dailyStory';
 import { useAtlasStore } from './store/useAtlasStore';
 import { historicalEvents, newsEvents } from './data/mockData';
 import { curatedHistoricalEvents } from './data/curatedEvents';
@@ -30,7 +31,7 @@ import { globalTwentiethCenturySupplement } from './data/globalTwentiethCenturyS
 import { historicalConnectionsSupplement } from './data/historicalConnectionsSupplement';
 import { russiaEurasiaMasterEncyclopedia } from './data/russia';
 import { normalizeLegacyEvents } from './data/legacyEventCorrections';
-import { EVENT_POLITY_MAP } from './data/eventPolityIndex';
+import { EVENT_POLITY_MAP, POLITY_PROFILE_INDEX } from './data/eventPolityIndex';
 import { applyPolityFilter } from './data/polityEventFilter';
 import PolityProfilePage from './components/PolityProfilePage';
 import { eventMatchesCategory, getEventCategoryIds, historicalCategories } from './data/historicalTaxonomy';
@@ -99,6 +100,34 @@ const allHistoricalEvents = [
 });
 const getHistoricalWindow = (year) => getHistoricalTemporalWindow(year);
 
+// Глубокие ссылки вида ?event=<id>&year=<год>&polity=<ид политии>.
+// Разбираются один раз при старте приложения; неизвестные id и битый query
+// молча игнорируются (обычный лендинг). Формат «только событие» остаётся валидным:
+// year и polity необязательны.
+function parseDeepLink(search) {
+  const link = { year: null, event: null, polity: '' };
+  try {
+    const params = new URLSearchParams(search);
+    const rawYear = Number.parseInt(params.get('year') ?? '', 10);
+    if (Number.isFinite(rawYear)) {
+      link.year = Math.max(timelineMinYear, Math.min(timelineMaxYear, rawYear));
+    }
+    const eventId = params.get('event');
+    if (eventId) link.event = allHistoricalEvents.find((entry) => String(entry.id) === eventId) || null;
+    const polity = params.get('polity');
+    if (polity && POLITY_PROFILE_INDEX[polity]) link.polity = polity;
+  } catch (error) {
+    // нечитаемый URL — стартуем как обычно
+  }
+  return link;
+}
+
+let cachedDeepLink = null;
+function getDeepLink() {
+  if (!cachedDeepLink) cachedDeepLink = parseDeepLink(window.location.search);
+  return cachedDeepLink;
+}
+
 const PageWrapper = ({ children, title, eyebrow }) => (
   <div className="page-wrapper">
     <div className="page-wrapper-inner">
@@ -142,6 +171,38 @@ function AtlasHome({
   const [isTourSelectorOpen, setIsTourSelectorOpen] = useState(false);
   const [activeStoryTour, setActiveStoryTour] = useState(null);
   const [activeTourStepIndex, setActiveTourStepIndex] = useState(0);
+
+  // «Сюжет дня»: детерминированная карточка, скрывается один раз на текущие сутки.
+  const dailyStoryKey = useMemo(() => dailyStoryDateKey(), []);
+  const dailyEvent = useMemo(() => pickDailyEvent(dailyStoryPool, dailyStoryKey), [dailyStoryKey]);
+  const [isDailyStoryDismissed, setIsDailyStoryDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem(DAILY_STORY_DISMISS_KEY) === dailyStoryKey;
+    } catch (error) {
+      return false;
+    }
+  });
+  const dismissDailyStory = () => {
+    setIsDailyStoryDismissed(true);
+    try {
+      window.localStorage.setItem(DAILY_STORY_DISMISS_KEY, dailyStoryKey);
+    } catch (error) {
+      // storage unavailable
+    }
+  };
+  const handleDailyStoryShowOnMap = () => {
+    const longitude = Number(dailyEvent?.longitude);
+    const latitude = Number(dailyEvent?.latitude);
+    if (Number.isFinite(longitude) && Number.isFinite(latitude)) {
+      setSelectedYear(dailyEvent.year);
+      useAtlasStore.getState().setFocusedLocation({
+        center: [longitude, latitude],
+        zoom: 6.4,
+        year: dailyEvent.year,
+      });
+    }
+    dismissDailyStory();
+  };
 
   useEffect(() => {
     if (selectedPolity || selectedRegionalHint || selectedTribe || activeSurface) {
@@ -246,6 +307,21 @@ function AtlasHome({
         <button type="button" onClick={onWorldFocus} aria-label="Показать общий вид мира" title="Общий вид мира"><Globe size={15} /></button>
         <button type="button" className={activeSurface === 'timeline' ? 'is-active' : ''} onClick={() => onSurfaceToggle('timeline')} aria-label="Открыть временную шкалу" aria-expanded={activeSurface === 'timeline'}><Clock3 size={15} /></button>
       </div>
+
+      {appMode === 'history' && dailyEvent && !isDailyStoryDismissed && (
+        <div className="daily-story-card" role="complementary" aria-label="Сюжет дня">
+          <div className="daily-story-card-head">
+            <span className="panel-eyebrow">СЮЖЕТ ДНЯ</span>
+            <button type="button" className="daily-story-card-close" onClick={dismissDailyStory} aria-label="Скрыть сюжет дня"><X size={12} /></button>
+          </div>
+          <strong className="daily-story-card-title">Сюжет дня: {dailyEvent.title}</strong>
+          <p className="daily-story-card-meta">{formatHistoricalYear(dailyEvent.year)}{dailyEvent.locationName ? ` · ${dailyEvent.locationName}` : ''}</p>
+          <div className="daily-story-card-actions">
+            <button type="button" onClick={() => onSelectEvent(dailyEvent)}>Открыть</button>
+            <button type="button" onClick={handleDailyStoryShowOnMap}>Показать на карте</button>
+          </div>
+        </div>
+      )}
 
       {isCapitalsOpen && (
         <div className="capitals-popover" role="dialog" aria-label="Древние столицы">
@@ -426,17 +502,22 @@ function AtlasHome({
 }
 
 function App() {
-  const [selectedYear, setSelectedYear] = useState(2022);
+  const [selectedYear, setSelectedYear] = useState(() => {
+    const link = getDeepLink();
+    if (link.year !== null) return link.year;
+    if (link.event && Number.isFinite(link.event.year)) return link.event.year;
+    return 2022;
+  });
   const [romeFocusRequest, setRomeFocusRequest] = useState(0);
   const [worldFocusRequest, setWorldFocusRequest] = useState(0);
   const [boundaryCoverage, setBoundaryCoverage] = useState(null);
-  const [selectedEvent, setSelectedEvent] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(() => getDeepLink().event);
+  const [isModalOpen, setIsModalOpen] = useState(() => Boolean(getDeepLink().event));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeSubMenu, setActiveSubMenu] = useState(null);
   const [appMode, setAppMode] = useState('history');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedPolityFilter, setSelectedPolityFilter] = useState('');
+  const [selectedPolityFilter, setSelectedPolityFilter] = useState(() => getDeepLink().polity);
   const [activeSurface, setActiveSurface] = useState(null);
   const [selectedPolity, setSelectedPolity] = useState(null);
   const [selectedCity, setSelectedCity] = useState(null);
