@@ -30,6 +30,9 @@ import { globalTwentiethCenturySupplement } from './data/globalTwentiethCenturyS
 import { historicalConnectionsSupplement } from './data/historicalConnectionsSupplement';
 import { russiaEurasiaMasterEncyclopedia } from './data/russia';
 import { normalizeLegacyEvents } from './data/legacyEventCorrections';
+import { EVENT_POLITY_MAP } from './data/eventPolityIndex';
+import { applyPolityFilter } from './data/polityEventFilter';
+import PolityProfilePage from './components/PolityProfilePage';
 import { eventMatchesCategory, getEventCategoryIds, historicalCategories } from './data/historicalTaxonomy';
 import { formatHistoricalYear, getHistoricalTemporalWindow, timelineMaxYear, timelineMinYear } from './data/timelinePeriods';
 
@@ -87,7 +90,13 @@ const allHistoricalEvents = [
   ...globalTwentiethCenturySupplement,
   ...historicalConnectionsSupplement,
   ...russiaEurasiaMasterEncyclopedia,
-];
+].map((event) => {
+  // Single join point: attach the offline polity match (scripts/attachPolityIds.mjs) so the
+  // polity filter and profiles can read event.polityIds without touching the source corpora.
+  const polityMatch = EVENT_POLITY_MAP[event.id];
+  if (!polityMatch) return event;
+  return { ...event, polityIds: polityMatch.polityIds, polityConfidence: polityMatch.polityConfidence };
+});
 const getHistoricalWindow = (year) => getHistoricalTemporalWindow(year);
 
 const PageWrapper = ({ children, title, eyebrow }) => (
@@ -107,6 +116,8 @@ function AtlasHome({
   setSelectedYear,
   selectedCategory,
   setSelectedCategory,
+  selectedPolityFilter,
+  setSelectedPolityFilter,
   onSelectEvent,
   onRomeFocus,
   onWorldFocus,
@@ -204,6 +215,7 @@ function AtlasHome({
           onClick={() => {
             setAppMode((mode) => mode === 'history' ? 'news' : 'history');
             setSelectedCategory('all');
+            setSelectedPolityFilter?.('');
             if (appMode === 'history') setSelectedYear(timelineMaxYear);
           }}
           className={`mode-toggle ${appMode === 'news' ? 'mode-toggle-live' : ''}`}
@@ -347,6 +359,8 @@ function AtlasHome({
         selectedYear={selectedYear}
         activeCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
+        polityFilter={selectedPolityFilter}
+        onPolityFilterChange={setSelectedPolityFilter}
         onEventSelect={onSelectEvent}
         isNews={appMode === 'news'}
         isOpen={activeSurface === 'catalog'}
@@ -422,6 +436,7 @@ function App() {
   const [activeSubMenu, setActiveSubMenu] = useState(null);
   const [appMode, setAppMode] = useState('history');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedPolityFilter, setSelectedPolityFilter] = useState('');
   const [activeSurface, setActiveSurface] = useState(null);
   const [selectedPolity, setSelectedPolity] = useState(null);
   const [selectedCity, setSelectedCity] = useState(null);
@@ -477,7 +492,10 @@ function App() {
   }, [activeSurface, isSidebarOpen, selectedPolity, selectedRegionalHint, selectedTribe]);
 
   const eventSet = appMode === 'history' ? allHistoricalEvents : newsEvents;
-  const filteredEvents = useMemo(() => eventSet.filter((event) => eventMatchesCategory(event, selectedCategory)), [eventSet, selectedCategory]);
+  const filteredEvents = useMemo(() => {
+    const byCategory = eventSet.filter((event) => eventMatchesCategory(event, selectedCategory));
+    return appMode === 'history' ? applyPolityFilter(byCategory, selectedPolityFilter) : byCategory;
+  }, [appMode, eventSet, selectedCategory, selectedPolityFilter]);
   const mapEvents = useMemo(() => appMode === 'news'
     ? filteredEvents
     : filteredEvents.filter((event) => {
@@ -647,6 +665,8 @@ function App() {
               setSelectedYear={setSelectedYear}
               selectedCategory={selectedCategory}
               setSelectedCategory={setSelectedCategory}
+              selectedPolityFilter={selectedPolityFilter}
+              setSelectedPolityFilter={setSelectedPolityFilter}
               onSelectEvent={handleSelectEvent}
               onRomeFocus={requestRomeArchive}
               onWorldFocus={requestWorldView}
@@ -669,6 +689,16 @@ function App() {
             />
           } />
           <Route path="/study" element={<PageWrapper title="Подготовка к экзамену" eyebrow="ЗАКРЕПИТЕ ЗНАНИЯ · ПРОВЕРЬТЕ СЕБЯ"><StudyModePage /></PageWrapper>} />
+          <Route
+            path="/polity/:id"
+            element={(
+              <PolityProfilePage
+                events={allHistoricalEvents}
+                onSelectEvent={handleSelectEvent}
+                selectedYear={selectedYear}
+              />
+            )}
+          />
           <Route path="/profile" element={<PageWrapper title="Мой профиль"><ProfilePage activeSubMenu={activeSubMenu} /></PageWrapper>} />
           <Route path="/library" element={<PageWrapper title="Библиотека"><LibraryPage activeSubMenu={activeSubMenu} events={allHistoricalEvents} favoriteIds={favoriteIds} onToggleFavorite={toggleFavorite} onSelectEvent={handleSelectEvent} /></PageWrapper>} />
           <Route path="/map-prototype" element={(

@@ -1,7 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Calendar, GitFork, Link2, Sparkles } from 'lucide-react';
+import { ArrowRight, Calendar, GitFork, Link2, ShieldCheck, Sparkles } from 'lucide-react';
 import { formatHistoricalYear } from '../data/timelinePeriods';
 import { getPrimaryCategory } from '../data/historicalTaxonomy';
+import { VERIFIED_EVENT_RELATIONS, getVerifiedRelationsForEvent } from '../data/verifiedEventRelations';
+
+const EXPLICIT_LIMIT = 6;
+const INFERRED_LIMIT = 8;
+
+function yearOf(event) {
+  return Number(event?.year) || 0;
+}
+
+/** Подпись проверенной связи относительно текущего события. */
+function verifiedLabel(relation, outgoing) {
+  if (relation === 'part_of') return outgoing ? 'часть большого процесса' : 'включает это событие';
+  if (relation === 'contemporary') return 'проверенный современник';
+  return outgoing ? 'проверенное следствие' : 'проверенная причина';
+}
 
 export const EventGraphView = ({
   currentEvent,
@@ -10,53 +25,117 @@ export const EventGraphView = ({
 }) => {
   const [hoveredNode, setHoveredNode] = useState(null);
 
+  const eventsById = useMemo(() => {
+    const map = new Map();
+    allEvents.forEach((event) => {
+      if (event?.id !== undefined && event?.id !== null) map.set(String(event.id), event);
+    });
+    return map;
+  }, [allEvents]);
+
   const graphData = useMemo(() => {
-    if (!currentEvent) return { causes: [], contemporaries: [], consequences: [] };
+    const empty = { explicit: { causes: [], contemporaries: [], consequences: [] }, inferred: [], explicitCount: 0, inferredCount: 0 };
+    if (!currentEvent) return empty;
 
-    const explicitIds = new Set(currentEvent.relatedEvents || []);
-    const eventYear = Number(currentEvent.year) || 0;
+    const currentKey = String(currentEvent.id);
+    const eventYear = yearOf(currentEvent);
+    const claimed = new Set([currentKey]);
+    const explicit = { causes: [], contemporaries: [], consequences: [] };
 
-    // Filter candidate events
-    const candidates = allEvents.filter((e) => e && e.id !== currentEvent.id);
+    const push = (bucket, column) => {
+      if (bucket.length >= EXPLICIT_LIMIT) return;
+      bucket.push(column);
+    };
+    const place = (node, offsetYears, forceColumn) => {
+      if (forceColumn) return push(explicit[forceColumn], node);
+      if (Math.abs(offsetYears) <= 25) return push(explicit.contemporaries, node);
+      return push(offsetYears < 0 ? explicit.causes : explicit.consequences, node);
+    };
 
-    // Explicit related events
-    const explicitEvents = candidates.filter((e) => explicitIds.has(e.id));
+    // 1. Проверенные связи: вручную размеченные цепочки из verifiedEventRelations.js.
+    getVerifiedRelationsForEvent(currentKey, VERIFIED_EVENT_RELATIONS).forEach((edge) => {
+      const outgoing = String(edge.from) === currentKey;
+      const otherKey = String(outgoing ? edge.to : edge.from);
+      if (claimed.has(otherKey)) return;
+      const event = eventsById.get(otherKey);
+      if (!event) return;
+      claimed.add(otherKey);
+      const column = (edge.relation === 'contemporary' || edge.relation === 'part_of')
+        ? 'contemporaries'
+        : (outgoing ? 'consequences' : 'causes');
+      place({ event, label: verifiedLabel(edge.relation, outgoing), verified: true }, yearOf(event) - eventYear, column);
+    });
 
-    // Secondary contextual related events (same category or region within 100 years)
+    // 2. Связи, объявленные в самой карточке события (relatedEvents корпуса).
+    (currentEvent.relatedEvents || []).forEach((rawId) => {
+      const key = String(rawId);
+      if (claimed.has(key)) return;
+      const event = eventsById.get(key);
+      if (!event) return;
+      claimed.add(key);
+      place({ event, label: 'связь указана в карточке', verified: false }, yearOf(event) - eventYear);
+    });
+
+    // 3. Эвристика: совпадение темы/региона и близость дат. Это НЕ причинность,
+    //    поэтому узлы вынесены в отдельный блок «Предположительные связи».
     const currentCategory = currentEvent.category || currentEvent.type;
-    const contextualEvents = candidates.filter((e) => {
-      if (explicitIds.has(e.id)) return false;
-      const sameCategory = (e.category || e.type) === currentCategory;
-      const sameRegion = e.region && currentEvent.region && e.region === currentEvent.region;
-      const timeDiff = Math.abs((Number(e.year) || 0) - eventYear);
-      return (sameCategory || sameRegion) && timeDiff <= 85;
+    const inferred = [];
+    allEvents.forEach((event) => {
+      if (!event || claimed.has(String(event.id))) return;
+      const sameCategory = (event.category || event.type) === currentCategory;
+      const sameRegion = Boolean(event.region && currentEvent.region && event.region === currentEvent.region);
+      if (!sameCategory && !sameRegion) return;
+      const offset = yearOf(event) - eventYear;
+      if (Math.abs(offset) > 85) return;
+      inferred.push({ event, offset });
     });
+    inferred.sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset));
 
-    const combined = [...explicitEvents, ...contextualEvents.slice(0, 8)];
-
-    const causes = [];
-    const contemporaries = [];
-    const consequences = [];
-
-    combined.forEach((e) => {
-      const yr = Number(e.year) || 0;
-      if (Math.abs(yr - eventYear) <= 25) {
-        if (contemporaries.length < 4) contemporaries.push(e);
-      } else if (yr < eventYear) {
-        if (causes.length < 4) causes.push(e);
-      } else {
-        if (consequences.length < 4) consequences.push(e);
-      }
-    });
-
-    return { causes, contemporaries, consequences };
-  }, [currentEvent, allEvents]);
+    const explicitCount = explicit.causes.length + explicit.contemporaries.length + explicit.consequences.length;
+    return {
+      explicit,
+      inferred: inferred.slice(0, INFERRED_LIMIT),
+      explicitCount,
+      inferredCount: inferred.length,
+    };
+  }, [currentEvent, allEvents, eventsById]);
 
   if (!currentEvent) return null;
 
   const currentCat = getPrimaryCategory(currentEvent);
-  const totalConnected =
-    graphData.causes.length + graphData.contemporaries.length + graphData.consequences.length;
+
+  const renderExplicitNode = (node, column) => {
+    const { event, label, verified } = node;
+    const cat = getPrimaryCategory(event);
+    return (
+      <button
+        key={`${column}-${String(event.id)}`}
+        type="button"
+        className={`graph-node ${verified ? 'is-verified' : ''} ${hoveredNode?.id === event.id ? 'is-hovered' : ''}`}
+        onMouseEnter={() => setHoveredNode(event)}
+        onMouseLeave={() => setHoveredNode(null)}
+        onClick={() => onSelectEvent?.(event)}
+      >
+        <span className="graph-node-dot" style={{ background: cat.color }} />
+        <div className="graph-node-content">
+          <strong>{event.title}</strong>
+          <span>{formatHistoricalYear(event.year)} · {event.locationName || event.region}</span>
+          <span className={`graph-relation-badge ${verified ? 'is-verified' : ''}`}>
+            {verified ? <ShieldCheck size={9} /> : <Link2 size={9} />} {label}
+          </span>
+        </div>
+        <ArrowRight size={13} className="graph-node-arrow" />
+      </button>
+    );
+  };
+
+  const renderColumn = (column) => {
+    const nodes = graphData.explicit[column];
+    if (!nodes.length) {
+      return <div className="graph-empty-slot">Подтверждённых связей этого типа в корпусе нет</div>;
+    }
+    return nodes.map((node) => renderExplicitNode(node, column));
+  };
 
   return (
     <div className="event-graph-container" role="region" aria-label="Граф исторических связей">
@@ -64,49 +143,25 @@ export const EventGraphView = ({
         <div>
           <span className="panel-eyebrow">
             <GitFork size={12} className="inline mr-1" />
-            СЕТЬ ИСТОРИЧЕСКИХ СВЯЗЕЙ · {totalConnected} СОЕДИНЕНИЙ
+            СЕТЬ ИСТОРИЧЕСКИХ СВЯЗЕЙ · {graphData.explicitCount} ПОДТВЕРЖДЁННЫХ
           </span>
           <p className="event-graph-subtitle">
-            Интерактивный граф причин, современников и последствий. Нажмите на любой узел для перехода.
+            В трёх колонках показаны только подтверждённые связи: явно размеченные причинные цепочки
+            (со значком проверки) и связи, указанные в карточке события. Совпадения по теме и датам
+            вынесены ниже — они не являются причинами и следствиями.
           </p>
         </div>
       </div>
 
       <div className="event-graph-board">
-        {/* Left Column: Causes & Preconditions */}
         <div className="graph-column graph-column-causes">
           <div className="graph-column-header">
             <span className="graph-column-badge badge-causes">ПРЕДПОСЫЛКИ И ПРИЧИНЫ</span>
-            <small>{graphData.causes.length} событий ранее</small>
+            <small>{graphData.explicit.causes.length} записей</small>
           </div>
-          <div className="graph-nodes-stack">
-            {graphData.causes.map((event) => {
-              const cat = getPrimaryCategory(event);
-              return (
-                <button
-                  key={event.id}
-                  type="button"
-                  className={`graph-node ${hoveredNode?.id === event.id ? 'is-hovered' : ''}`}
-                  onMouseEnter={() => setHoveredNode(event)}
-                  onMouseLeave={() => setHoveredNode(null)}
-                  onClick={() => onSelectEvent?.(event)}
-                >
-                  <span className="graph-node-dot" style={{ background: cat.color }} />
-                  <div className="graph-node-content">
-                    <strong>{event.title}</strong>
-                    <span>{formatHistoricalYear(event.year)} · {event.locationName || event.region}</span>
-                  </div>
-                  <ArrowRight size={13} className="graph-node-arrow" />
-                </button>
-              );
-            })}
-            {graphData.causes.length === 0 && (
-              <div className="graph-empty-slot">Нет прямых предшествующих записей в выборке</div>
-            )}
-          </div>
+          <div className="graph-nodes-stack">{renderColumn('causes')}</div>
         </div>
 
-        {/* Center: Current Event Hub & Contemporaries */}
         <div className="graph-column graph-column-center">
           <div className="graph-center-hub">
             <div className="graph-center-halo" style={{ borderColor: currentCat.color }} />
@@ -120,67 +175,59 @@ export const EventGraphView = ({
             </div>
           </div>
 
-          {/* Contemporaries list below center */}
-          {graphData.contemporaries.length > 0 && (
+          {graphData.explicit.contemporaries.length > 0 && (
             <div className="graph-contemporaries-box">
-              <span className="graph-column-badge badge-contemporaries">ПАРАЛЛЕЛИ И СОВРЕМЕННИКИ (±25 ЛЕТ)</span>
+              <span className="graph-column-badge badge-contemporaries">ПАРАЛЛЕЛИ И СОВРЕМЕННИКИ</span>
               <div className="graph-contemporaries-list">
-                {graphData.contemporaries.map((event) => {
-                  const cat = getPrimaryCategory(event);
-                  return (
-                    <button
-                      key={event.id}
-                      type="button"
-                      className="graph-contemporary-pill"
-                      onClick={() => onSelectEvent?.(event)}
-                      onMouseEnter={() => setHoveredNode(event)}
-                      onMouseLeave={() => setHoveredNode(null)}
-                    >
-                      <span className="graph-node-dot" style={{ background: cat.color }} />
-                      <span>{event.title} ({formatHistoricalYear(event.year)})</span>
-                    </button>
-                  );
-                })}
+                {graphData.explicit.contemporaries.map((node) => renderExplicitNode(node, 'contemporaries'))}
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Column: Consequences & Impact */}
         <div className="graph-column graph-column-consequences">
           <div className="graph-column-header">
             <span className="graph-column-badge badge-consequences">ПОСЛЕДСТВИЯ И ВЛИЯНИЕ</span>
-            <small>{graphData.consequences.length} событий далее</small>
+            <small>{graphData.explicit.consequences.length} записей</small>
           </div>
-          <div className="graph-nodes-stack">
-            {graphData.consequences.map((event) => {
+          <div className="graph-nodes-stack">{renderColumn('consequences')}</div>
+        </div>
+      </div>
+
+      {graphData.inferred.length > 0 && (
+        <section className="graph-inferred-section" aria-label="Предположительные связи">
+          <div className="graph-column-header">
+            <span className="graph-column-badge badge-inferred">ПРЕДПОЛОЖИТЕЛЬНЫЕ СВЯЗИ</span>
+            <small>{graphData.inferred.length} записей рядом по теме и датам</small>
+          </div>
+          <p className="graph-inferred-note">
+            <Sparkles size={11} /> Подобрано автоматически: совпадают тема или регион, даты близки.
+            Это не причина и не следствие — подтверждённые связи показаны выше со значком проверки.
+          </p>
+          <div className="graph-inferred-list">
+            {graphData.inferred.map(({ event, offset }) => {
               const cat = getPrimaryCategory(event);
+              const deltaText = offset === 0
+                ? 'тот же год'
+                : `${offset > 0 ? '+' : '−'}${Math.abs(Math.round(offset))} лет`;
               return (
                 <button
-                  key={event.id}
+                  key={`inferred-${String(event.id)}`}
                   type="button"
-                  className={`graph-node ${hoveredNode?.id === event.id ? 'is-hovered' : ''}`}
+                  className={`graph-contemporary-pill ${hoveredNode?.id === event.id ? 'is-hovered' : ''}`}
                   onMouseEnter={() => setHoveredNode(event)}
                   onMouseLeave={() => setHoveredNode(null)}
                   onClick={() => onSelectEvent?.(event)}
                 >
                   <span className="graph-node-dot" style={{ background: cat.color }} />
-                  <div className="graph-node-content">
-                    <strong>{event.title}</strong>
-                    <span>{formatHistoricalYear(event.year)} · {event.locationName || event.region}</span>
-                  </div>
-                  <ArrowRight size={13} className="graph-node-arrow" />
+                  <span>{event.title} · {formatHistoricalYear(event.year)} · {deltaText}</span>
                 </button>
               );
             })}
-            {graphData.consequences.length === 0 && (
-              <div className="graph-empty-slot">Нет прямых последующих записей в выборке</div>
-            )}
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
-      {/* Floating preview tooltip for hovered node */}
       {hoveredNode && (
         <div className="graph-hover-preview">
           <div className="graph-preview-title">

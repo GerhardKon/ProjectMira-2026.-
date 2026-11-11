@@ -130,6 +130,8 @@ canvas {
 .catalog-empty p { color:#e0e5e9; font-size:12px; }
 .catalog-empty span, .catalog-more { margin-top:6px; color:#82909c; font-size:10px; text-align:center; }
 .catalog-more { padding:12px; }
+.catalog-polity-reset { margin-top:12px; padding:8px 13px; border:1px solid rgba(56,189,248,.35); border-radius:999px; background:rgba(56,189,248,.08); color:#7dd3fc; font-size:10px; font-weight:600; cursor:pointer; transition:background .15s ease, color .15s ease; }
+.catalog-polity-reset:hover { background:rgba(56,189,248,.16); color:#bae6fd; }
 
 .era-context-panel { position:fixed; z-index:34; top:86px; right:24px; bottom:162px; width:310px; overflow:auto; border:1px solid var(--atlas-border); border-radius:18px; background:var(--atlas-panel); color:var(--atlas-text); box-shadow:0 24px 70px rgba(0,0,0,.45); backdrop-filter:blur(24px); transition:transform .25s ease, opacity .25s ease; }
 .era-context-panel:not(.is-open) { transform:translateX(calc(100% + 26px)); opacity:.35; pointer-events:none; }
@@ -2006,3 +2008,186 @@ body:has(.polity-details-sheet) .era-panel-toggle {
 
 
 
+
+/* --- Этап 2: проверенные связи в графе и профиль державы --- */
+.graph-node.is-verified {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.05);
+}
+
+.graph-relation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.1);
+  color: #cbd5e1;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.graph-relation-badge.is-verified {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.12);
+  color: #6ee7b7;
+}
+
+.graph-inferred-section {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px dashed rgba(251, 191, 36, 0.3);
+  border-radius: 13px;
+  background: rgba(251, 191, 36, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.badge-inferred {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.graph-inferred-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: #b8a683;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.graph-inferred-note svg { flex: 0 0 auto; margin-top: 1px; color: #fbbf24; }
+
+.graph-inferred-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.polity-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 14px;
+  padding: 8px 13px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.polity-profile-link:hover { background: rgba(56, 189, 248, 0.16); color: #bae6fd; }
+
+.polity-profile-page {
+  position: fixed;
+  z-index: 26;
+  inset: 0;
+  overflow-y: auto;
+  padding: 64px 24px 48px;
+  background: rgba(7, 11, 16, 0.97);
+  color: #f0f2f4;
+  backdrop-filter: blur(20px);
+}
+
+.polity-profile-inner { width: min(940px, 100%); margin: 0 auto; }
+
+.polity-profile-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.polity-profile-back:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+
+.polity-profile-header h1 {
+  margin: 6px 0 4px;
+  font-family: inherit;
+  font-size: clamp(24px, 3.6vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.polity-profile-orig { margin: 0 0 12px; color: #8f9ba8; font-size: 12px; }
+
+.polity-profile-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+
+.polity-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #b6c4cf;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.polity-profile-section { margin-top: 24px; }
+
+.polity-profile-subheading {
+  margin: 0 0 10px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #e6edf2;
+}
+
+.polity-profile-legend { margin: 0 0 12px; color: #8f9ba8; font-size: 10px; line-height: 1.6; }
+
+.polity-profile-note {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.05);
+  color: #d8c9a4;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.polity-profile-actions { margin-top: 28px; display: flex; gap: 10px; }
+
+.polity-profile-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.polity-profile-button:hover { background: rgba(56, 189, 248, 0.16); color: #bae6fd; }
+
+@media (max-width: 720px) {
+  .polity-profile-page { padding: 56px 14px 34px; }
+  .graph-inferred-list { grid-template-columns: 1fr; }
+}

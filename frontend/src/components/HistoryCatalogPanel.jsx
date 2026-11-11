@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, ChevronDown, GraduationCap, MapPin, Search, Shuffle, X } from 'lucide-react';
 import { eventMatchesCategory, getPrimaryCategory, historicalCategories } from '../data/historicalTaxonomy';
+import { POLITY_FILTER_ALL, buildPolityFilterOptions, filterPolityOptions } from '../data/polityEventFilter';
+import { POLITY_PROFILE_INDEX } from '../data/eventPolityIndex';
 import { formatHistoricalYear } from '../data/timelinePeriods';
 
 const regions = ['Все регионы', 'Европа', 'Азия', 'Африка', 'Северная Америка', 'Южная Америка', 'Океания'];
@@ -18,12 +20,20 @@ function classifyRegion(event) {
   return 'Другой регион';
 }
 
-const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCategoryChange, onEventSelect, isNews = false, isOpen = true, onClose }) => {
+const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCategoryChange, onEventSelect, isNews = false, isOpen = true, onClose, polityFilter = POLITY_FILTER_ALL, onPolityFilterChange }) => {
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState('Все регионы');
   const [range, setRange] = useState('all');
   const [examOnly, setExamOnly] = useState(false);
   const [lastRandomEventId, setLastRandomEventId] = useState(null);
+
+  // Державы берутся из готового индекса EVENT_POLITY_MAP: список ограничен первыми 80 по
+  // числу событий, а строка поиска дополнительно сужает его, поэтому выбрать можно и
+  // редкую политию, просто набрав её название.
+  const polityOptions = useMemo(() => buildPolityFilterOptions(), []);
+  const visiblePolityOptions = useMemo(() => filterPolityOptions(polityOptions, query), [polityOptions, query]);
+  const selectedPolityLabel = polityFilter ? (POLITY_PROFILE_INDEX[polityFilter]?.nameRu || polityFilter) : '';
+  const selectedPolityVisible = visiblePolityOptions.some((option) => option.id === polityFilter);
 
   const matchingEvents = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('ru');
@@ -100,6 +110,26 @@ const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCate
         </label>
         {!isNews && (
           <label>
+            <span className="sr-only">Держава по реконструкции границ</span>
+            <select
+              value={polityFilter}
+              onChange={(event) => onPolityFilterChange?.(event.target.value)}
+              aria-label="Фильтр по державе"
+              title="Державы определены по реконструкции границ Cliopatria: событие относится к державе, чья территория и период его охватывают"
+            >
+              <option value={POLITY_FILTER_ALL}>Все державы</option>
+              {visiblePolityOptions.map((option) => (
+                <option key={option.id} value={option.id}>{option.label} · {option.count}</option>
+              ))}
+              {polityFilter !== POLITY_FILTER_ALL && !selectedPolityVisible && (
+                <option value={polityFilter}>{selectedPolityLabel}</option>
+              )}
+            </select>
+            <ChevronDown size={13} aria-hidden="true" />
+          </label>
+        )}
+        {!isNews && (
+          <label>
             <span className="sr-only">Временной диапазон от выбранного года</span>
             <select value={range} onChange={(event) => setRange(event.target.value)}>
               <option value="all">Весь период</option>
@@ -136,8 +166,21 @@ const HistoryCatalogPanel = ({ events = [], selectedYear, activeCategory, onCate
         {matchingEvents.length === 0 && (
           <div className="catalog-empty">
             <BookOpen size={19} />
-            <p>Материалов по этим фильтрам пока нет.</p>
-            <span>Смените тему, регион или временной диапазон.</span>
+            <p>
+              {polityFilter !== POLITY_FILTER_ALL
+                ? `В корпусе нет статей, привязанных к державе «${selectedPolityLabel}» при текущих фильтрах.`
+                : 'Материалов по этим фильтрам пока нет.'}
+            </p>
+            <span>
+              {polityFilter !== POLITY_FILTER_ALL
+                ? 'Снимите фильтр по державе или смените тему, регион и временной диапазон. Границы политий — реконструкция, часть событий осталась без привязки.'
+                : 'Смените тему, регион или временной диапазон.'}
+            </span>
+            {polityFilter !== POLITY_FILTER_ALL && (
+              <button type="button" className="catalog-polity-reset" onClick={() => onPolityFilterChange?.(POLITY_FILTER_ALL)}>
+                Сбросить фильтр по державе
+              </button>
+            )}
           </div>
         )}
         {matchingEvents.length > 30 && <div className="catalog-more">Показаны ближайшие 30 из {matchingEvents.length}</div>}

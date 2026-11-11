@@ -1,8 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { BookOpen, Calendar, ChevronRight, Compass, Globe2, Landmark, Languages, MapPin, Sparkles, X } from 'lucide-react';
 import { formatHistoricalYear } from '../data/timelinePeriods';
 import { getPrimaryCategory } from '../data/historicalTaxonomy';
 import { getPolityEncyclopediaEntry } from '../data/polityHistoricalEncyclopedia';
+import { POLITY_PROFILE_INDEX } from '../data/eventPolityIndex';
+
+// Ключ geometric-индекса — каноническое имя клиопатрийского полигона (без скобок «claimed»).
+const toPolityProfileId = (polity) => {
+  const raw = String(polity?.originalName || polity?.Name || polity?.name || '').replace(/^\(|\)$/g, '').trim();
+  if (raw && POLITY_PROFILE_INDEX[raw]) return raw;
+  const alt = String(polity?.name || '').replace(/^\(|\)$/g, '').trim();
+  return alt && POLITY_PROFILE_INDEX[alt] ? alt : '';
+};
 
 export const PolityDetailsSheet = ({
   polity,
@@ -12,6 +22,9 @@ export const PolityDetailsSheet = ({
   selectedYear,
 }) => {
   const [imageError, setImageError] = useState(false);
+  const navigate = useNavigate();
+
+  const polityProfileId = useMemo(() => toPolityProfileId(polity), [polity]);
 
   const profile = useMemo(() => {
     return getPolityEncyclopediaEntry(polity, selectedYear, events);
@@ -186,6 +199,16 @@ export const PolityDetailsSheet = ({
             <span>Каталожный индекс (Seshat):</span>
             <code>{seshatId}</code>
           </div>
+        )}
+
+        {polityProfileId && (
+          <button
+            type="button"
+            className="polity-profile-link"
+            onClick={() => navigate(`/polity/${encodeURIComponent(polityProfileId)}`)}
+          >
+            <Compass size={13} /> Открыть полный профиль
+          </button>
         )}
 
         <div className="polity-events-section">
