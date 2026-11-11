@@ -17,6 +17,7 @@ import { getCitiesFeatureCollection, getCityById } from '../data/historicalCitie
 import { getHistoricalTerritoriesFeatureCollection } from '../data/historicalTerritoriesData';
 import { resolveCountryFromCoordinates, isImperialColonialHolding } from '../data/spatialCountryClassifier';
 import { getEpochCartographyConfig, classifyMapLayer, getLayerVisibilityForYear } from '../data/epochCartographyStyles';
+import { buildRussianTextFieldExpression, isRussianLabelExpression, localizeMapName, supportsCyrillicFontStack } from '../data/mapLabelLocalization';
 import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
 import { getSupplementalPolitiesForYear } from '../data/supplementalHistoricalPolities';
 import { buildIndigenousPeoplesGeoJson, getIndigenousTribeById } from '../data/indigenousPeoplesData';
@@ -1128,6 +1129,61 @@ function applyHistoricalMapPalette(map) {
   });
 }
 
+const russianLabelledStyles = new WeakMap();
+
+/**
+ * Rewrite the loaded style's own `symbol` label layers so they prefer a Russian name:
+ * the native `name:ru` tag first, then the shared dictionary in data/mapLabelLocalization.js,
+ * and finally the layer's original text-field so a missed lookup can never blank a label.
+ *
+ * Runs from every style.load — for the OpenFreeMap basemap, for OpenHistoricalMap and for a
+ * manual basemap switch. It only touches layout text-fields (never paint, so the epoch-adaptive
+ * palettes keep working) and never calls setStyle, and the per-map style signature guard plus the
+ * `isRussianLabelExpression` check keep repeat passes idempotent.
+ */
+function applyRussianLabelLayer(map) {
+  if (!map || typeof map.getStyle !== 'function' || typeof map.setLayoutProperty !== 'function') return 0;
+  const style = map.getStyle();
+  const layers = style?.layers;
+  if (!Array.isArray(layers)) return 0;
+
+  // Both hosted styles declare a glyph server; without glyphs MapLibre cannot draw Cyrillic at all,
+  // so the style is left untouched rather than replaced by unreadable (or missing) text.
+  // No same-origin public/fonts/{fontstack}/{range}.pbf fallback was added on purpose: both
+  // OpenFreeMap (Noto Sans Regular) and OHM (OpenHistorical / Italic / Bold) already publish the
+  // Cyrillic range 1024-1279, which was verified against their glyph endpoints.
+  if (typeof style.glyphs !== 'string' || !style.glyphs.includes('{fontstack}')) return 0;
+
+  // Styles are only identified by content, since MapLibre keeps the requested URL private.
+  const styleSignature = `${style.glyphs}|${style.sprite || ''}|${layers.length}`;
+  const applied = russianLabelledStyles.get(map);
+  if (applied && applied.has(styleSignature)) return 0;
+
+  let localizedLayers = 0;
+  layers.forEach((layer) => {
+    if (layer.type !== 'symbol' || layer.id.startsWith('mira-')) return;
+    const layout = layer.layout || {};
+    const textField = layout['text-field'];
+    if (textField === undefined || textField === null) return;
+    if (isRussianLabelExpression(textField)) return;
+    // A font without Cyrillic glyphs would render tofu, so such layers keep their labels.
+    if (!supportsCyrillicFontStack(layout['text-font'])) return;
+    const localized = buildRussianTextFieldExpression(textField);
+    if (!localized) return;
+    try {
+      map.setLayoutProperty(layer.id, 'text-field', localized);
+      localizedLayers += 1;
+    } catch (error) {
+      // An expression this MapLibre build rejects leaves the original label in place.
+    }
+  });
+
+  const guard = applied || new Set();
+  guard.add(styleSignature);
+  russianLabelledStyles.set(map, guard);
+  return localizedLayers;
+}
+
 function historicalName(name, coordinates = null) {
   const clean = cleanPolityName(name);
   if (coordinates && Array.isArray(coordinates)) {
@@ -1142,28 +1198,9 @@ function historicalName(name, coordinates = null) {
       return `${spatial.nameRu} (${clean})`;
     }
   }
-  const translated = {
-    'Roman Empire': 'Римская империя',
-    'Roman Republic': 'Римская республика',
-    'Ptolemaic Kingdom': 'Птолемеевское царство',
-    'Han Dynasty': 'Династия Хань',
-    'Parthian Empire': 'Парфянская держава',
-    'Byzantine Empire': 'Византийская империя',
-    'Mongol Empire': 'Монгольская империя',
-    'Achaemenid Empire': 'Держава Ахеменидов',
-    'British Empire': 'Британская империя',
-    'British Africa': 'Британская Африка',
-    'British Raj': 'Британский Радж (Индия)',
-    'Kingdom of Great Britain': 'Великобритания',
-    'Ottoman Empire': 'Османская империя',
-    'Russian Empire': 'Российская империя',
-    'German Empire': 'Германская империя',
-    'French Third Republic': 'Французская Республика',
-    'Second French Empire': 'Французская империя',
-    'Spanish Empire': 'Испанская империя',
-    'Empire of Japan': 'Японская империя',
-  };
-  return translated[clean] || clean;
+  // The polity dictionary lives in data/mapLabelLocalization.js so basemap labels and
+  // polity labels always agree; unknown names keep their original spelling.
+  return localizeMapName(clean);
 }
 
 function dateRangeLabel(properties) {
@@ -2010,6 +2047,9 @@ const MapLibreAtlasPrototype = ({
       if (disposed) return;
       try {
         if (typeof map.setProjection === 'function') map.setProjection({ type: 'globe' });
+        // Cyrillic basemap labels: applied for the OpenFreeMap style, the OHM style and every
+        // manual basemap switch, before the epoch palette touches the same layers.
+        applyRussianLabelLayer(map);
         if (typeof map.setFog === 'function' && baseStyleRef.current === 'dark') {
           map.setFog({
             color: '#091018',
