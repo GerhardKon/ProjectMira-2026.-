@@ -173,6 +173,15 @@ canvas {
 .timeline-labels span:first-child { transform:none; }
 .timeline-labels span:last-child { transform:translateX(-100%); }
 .timeline-coverage { display:flex; justify-content:space-between; gap:12px; color:#64748b; font-size:8px; }
+.timeline-playback { display:flex; align-items:center; gap:10px; margin:10px 0 4px; }
+.timeline-play-toggle { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid rgba(56,189,248,.35); border-radius:8px; background:rgba(56,189,248,.08); color:#e2e8f0; font-size:10px; font-weight:600; cursor:pointer; transition:background .15s ease, border-color .15s ease; }
+.timeline-play-toggle:hover { background:rgba(56,189,248,.16); border-color:rgba(56,189,248,.55); }
+.timeline-play-toggle.is-playing { border-color:rgba(148,163,184,.4); background:rgba(148,163,184,.12); color:#f1f5f9; }
+.timeline-speed { display:inline-flex; align-items:center; gap:4px; }
+.timeline-speed-label { margin-right:2px; color:#64748b; font-size:8px; letter-spacing:.08em; text-transform:uppercase; }
+.timeline-speed-button { padding:5px 8px; border:1px solid rgba(255,255,255,.08); border-radius:6px; background:transparent; color:#94a3b8; font-size:9px; cursor:pointer; transition:color .15s ease, border-color .15s ease, background .15s ease; }
+.timeline-speed-button:hover { color:#e2e8f0; }
+.timeline-speed-button.is-active { border-color:rgba(56,189,248,.45); background:rgba(56,189,248,.12); color:#ffffff; }
 .real-time-banner { position:fixed; z-index:32; right:24px; bottom:130px; display:flex; align-items:center; gap:9px; padding:10px 13px; border:1px solid rgba(236,130,149,.26); border-radius:999px; background:rgba(12,12,18,.78); color:#e69aa5; font-size:9px; letter-spacing:.12em; backdrop-filter:blur(12px); }
 .real-time-pulse { width:7px; height:7px; border-radius:50%; background:#e78691; box-shadow:0 0 9px #e78691; }
 .study-quick-link { position:fixed; z-index:33; top:70px; right:25px; display:flex; align-items:center; gap:7px; color:#cbd5e1; font-size:10px; transition:color .15s ease; }

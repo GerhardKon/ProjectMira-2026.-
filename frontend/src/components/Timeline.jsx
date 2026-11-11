@@ -1,10 +1,19 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { ChevronUp, ChevronDown, X } from 'lucide-react';
+import { ChevronUp, ChevronDown, Pause, Play, X } from 'lucide-react';
 import { Slider } from './ui/slider';
+import { useAtlasStore } from '../store/useAtlasStore';
 import { formatHistoricalYear, normalizeHistoricalYear, periodForYear, timelineMaxYear, timelineMinYear, timelinePeriods } from '../data/timelinePeriods';
 
 const DENSITY_BIN_COUNT = 96;
 const majorMarks = [timelineMinYear, -1000, 500, 1500, timelineMaxYear];
+const PLAY_SPEEDS = [1, 5, 20];
+const YEARS_PER_SECOND_AT_1X = 10;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 function eventWord(count) {
   const lastTwo = count % 100;
@@ -100,6 +109,101 @@ const Timeline = ({ selectedYear, onYearChange, isOpen = false, onToggle, onClos
   const [isHovered, setIsHovered] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [dismissedUntilLeave, setDismissedUntilLeave] = useState(false);
+
+  const reducedMotion = useMemo(() => prefersReducedMotion(), []);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState(1);
+  const playSpeedRef = useRef(1);
+  const yearRef = useRef(selectedYear);
+  yearRef.current = selectedYear;
+  const playbackRef = useRef({ running: false, rafId: 0, accumulator: 0, lastFrameTs: 0, firstTickTs: 0, lastTickTs: 0, ticks: 0, worstInterval: 0 });
+
+  const commitYear = (year) => {
+    // Playback always moves forward, so year 0 is normalized to 1 н. э. like the slider does.
+    const clamped = normalizeHistoricalYear(Math.max(timelineMinYear, Math.min(timelineMaxYear, year)), 1);
+    yearRef.current = clamped;
+    onYearChange(clamped);
+    useAtlasStore.getState().setSelectedYear(clamped);
+    return clamped;
+  };
+
+  const finishPlaybackStats = () => {
+    const state = playbackRef.current;
+    if (state.ticks > 0) {
+      const span = state.lastTickTs - state.firstTickTs;
+      const average = state.ticks > 1 ? span / (state.ticks - 1) : 0;
+      console.debug(`[Timeline] поток времени: тиков ${state.ticks} · средний интервал ${average.toFixed(1)} мс · худший тик ${state.worstInterval.toFixed(1)} мс`);
+    }
+    state.ticks = 0;
+    state.firstTickTs = 0;
+    state.lastTickTs = 0;
+    state.worstInterval = 0;
+  };
+
+  const stopPlayback = () => {
+    const state = playbackRef.current;
+    state.running = false;
+    if (state.rafId) window.cancelAnimationFrame(state.rafId);
+    state.rafId = 0;
+    setIsPlaying(false);
+    finishPlaybackStats();
+  };
+
+  const startPlayback = () => {
+    const state = playbackRef.current;
+    state.running = true;
+    state.accumulator = 0;
+    state.ticks = 0;
+    state.firstTickTs = 0;
+    state.lastTickTs = 0;
+    state.worstInterval = 0;
+    if (yearRef.current >= timelineMaxYear) commitYear(timelineMinYear);
+    state.lastFrameTs = performance.now();
+    setIsPlaying(true);
+    const tick = (timestamp) => {
+      if (!state.running) return;
+      const frameDelta = Math.max(0, timestamp - state.lastFrameTs);
+      state.lastFrameTs = timestamp;
+      state.accumulator += (frameDelta / 1000) * YEARS_PER_SECOND_AT_1X * playSpeedRef.current;
+      if (state.accumulator >= 1) {
+        const steps = Math.floor(state.accumulator);
+        state.accumulator -= steps;
+        const nextYear = commitYear(Math.min(timelineMaxYear, yearRef.current + steps));
+        state.ticks += 1;
+        if (state.firstTickTs) {
+          const interval = timestamp - state.lastTickTs;
+          if (interval > state.worstInterval) state.worstInterval = interval;
+        } else {
+          state.firstTickTs = timestamp;
+        }
+        state.lastTickTs = timestamp;
+        if (nextYear >= timelineMaxYear) {
+          stopPlayback();
+          return;
+        }
+      }
+      state.rafId = window.requestAnimationFrame(tick);
+    };
+    state.rafId = window.requestAnimationFrame(tick);
+  };
+
+  const togglePlayback = () => {
+    if (playbackRef.current.running) stopPlayback();
+    else startPlayback();
+  };
+
+  const changeSpeed = (speed) => {
+    if (reducedMotion && speed !== 1) return;
+    playSpeedRef.current = speed;
+    setPlaySpeed(speed);
+  };
+
+  useEffect(() => () => {
+    const state = playbackRef.current;
+    state.running = false;
+    if (state.rafId) window.cancelAnimationFrame(state.rafId);
+    state.rafId = 0;
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -230,6 +334,32 @@ const Timeline = ({ selectedYear, onYearChange, isOpen = false, onToggle, onClos
             >
               <X size={14} />
             </button>
+          </div>
+          <div className="timeline-playback" role="group" aria-label="Анимация течения времени">
+            <button
+              type="button"
+              className={`timeline-play-toggle${isPlaying ? ' is-playing' : ''}`}
+              onClick={togglePlayback}
+              aria-label={isPlaying ? 'Пауза анимации времени' : 'Запустить анимацию времени'}
+              aria-pressed={isPlaying}
+            >
+              {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+              <span>{isPlaying ? 'Пауза' : 'Пуск'}</span>
+            </button>
+            <span className="timeline-speed" role="group" aria-label="Скорость анимации">
+              <span className="timeline-speed-label">Скорость</span>
+              {(reducedMotion ? [1] : PLAY_SPEEDS).map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  className={`timeline-speed-button${playSpeed === speed ? ' is-active' : ''}`}
+                  onClick={() => changeSpeed(speed)}
+                  aria-pressed={playSpeed === speed}
+                >
+                  {speed}×
+                </button>
+              ))}
+            </span>
           </div>
           <TimelineDensity events={events} selectedYear={selectedYear} />
           <div className="timeline-slider-area">

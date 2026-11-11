@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapLibreMap, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import { Map as MapLibreMap, Marker, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { ArrowLeft, BookOpen, BrainCircuit, CalendarClock, Clock3, Compass, GraduationCap, Info, Layers3, MapPinned, RotateCcw, Route, ScrollText, Sparkles, X } from 'lucide-react';
 import Timeline from './Timeline';
@@ -38,6 +38,23 @@ const boundaryDataCache = new Map();
 const boundaryRequests = new Map();
 const MAX_BOUNDARY_SHARDS_IN_CACHE = 2;
 
+// Base polity opacity expressions; the time-slice crossfade multiplies them by a transient factor.
+const POLITY_FILL_BASE_OPACITY = ['case',
+  ['boolean', ['feature-state', 'selected'], false], 0.38,
+  ['boolean', ['feature-state', 'hover'], false], 0.28,
+  0.18,
+];
+const POLITY_OUTLINE_BASE_OPACITY = ['case', ['boolean', ['feature-state', 'hover'], false], 0.95, 0.9];
+const POLITY_CROSSFADE_LOW_FACTOR = 0.18;
+const POLITY_CROSSFADE_DIP_MS = 190;
+const POLITY_CROSSFADE_RISE_MS = 230;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function isValidLngLat(coords) {
   if (!coords) return false;
   if (Array.isArray(coords)) {
@@ -62,10 +79,7 @@ function animateCamera(map, options) {
     delete camera.zoom;
   }
   map.stop();
-  const reduceMotion = typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduceMotion) {
+  if (prefersReducedMotion()) {
     map.jumpTo(camera);
     return;
   }
@@ -215,6 +229,19 @@ function clearFeatureStates(map, ids, stateName) {
   });
 }
 
+function setPolityOpacityFactor(map, factor) {
+  try {
+    if (map.getLayer('mira-political-fill')) {
+      map.setPaintProperty('mira-political-fill', 'fill-opacity', factor >= 1 ? POLITY_FILL_BASE_OPACITY : ['*', factor, POLITY_FILL_BASE_OPACITY]);
+    }
+    if (map.getLayer('mira-political-outline')) {
+      map.setPaintProperty('mira-political-outline', 'line-opacity', factor >= 1 ? POLITY_OUTLINE_BASE_OPACITY : ['*', factor, POLITY_OUTLINE_BASE_OPACITY]);
+    }
+  } catch (error) {
+    // The layers may be mid-recreation after a style change; the next tick will reapply paint state.
+  }
+}
+
 function findPoliticalFillInsertionPoint(map) {
   const layers = map.getStyle()?.layers;
   if (!layers || layers.length === 0) return undefined;
@@ -281,11 +308,7 @@ function installPrototypeLayers(map) {
       source: 'mira-political-units',
       paint: {
         'fill-color': ['get', '__miraColor'],
-        'fill-opacity': ['case',
-          ['boolean', ['feature-state', 'selected'], false], 0.38,
-          ['boolean', ['feature-state', 'hover'], false], 0.28,
-          0.18,
-        ],
+        'fill-opacity': POLITY_FILL_BASE_OPACITY,
         'fill-outline-color': 'rgba(255,255,255,0.18)',
         'fill-color-transition': { duration: 180, delay: 0 },
         'fill-opacity-transition': { duration: 180, delay: 0 },
@@ -315,9 +338,10 @@ function installPrototypeLayers(map) {
           ['boolean', ['feature-state', 'hover'], false], 1.8,
           ['interpolate', ['linear'], ['zoom'], 1, 0.65, 5, 0.9, 10, 1.5, 14, 2.2],
         ],
-        'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.95, 0.9],
+        'line-opacity': POLITY_OUTLINE_BASE_OPACITY,
         'line-color-transition': { duration: 180, delay: 0 },
         'line-width-transition': { duration: 180, delay: 0 },
+        'line-opacity-transition': { duration: 180, delay: 0 },
       },
     }, beforeOutlineId);
   } else if (beforeOutlineId && map.getLayer(beforeOutlineId)) {
@@ -2036,16 +2060,58 @@ const MapLibreAtlasPrototype = ({
     };
   }, []);
 
+  // Crossfade between time slices: the source keeps the previous slice visible while a
+  // new package loads; when prepared polygons change we briefly dip opacity, swap data,
+  // and rise back over ~420ms total. Rapid ticks that arrive mid-fade replace without fade.
+  const polityFadeRef = useRef({ active: false, timer: 0 });
+  const lastPolityApplyRef = useRef({ revision: null, hasData: false });
+
+  useEffect(() => () => {
+    if (polityFadeRef.current.timer) window.clearTimeout(polityFadeRef.current.timer);
+    polityFadeRef.current.timer = 0;
+    polityFadeRef.current.active = false;
+  }, []);
+
   useEffect(() => {
-    if (!loadedShard || !mapReady) return;
+    if (!mapReady || !loadedShard) return undefined;
     const map = mapRef.current;
     const source = map?.getSource('mira-political-units');
-    if (!source) return;
-    clearFeatureStates(map, hoveredIdsRef.current, 'hover');
-    hoveredIdsRef.current = [];
-    setHoveredPolity(null);
-    activeFeatureIdsRef.current = preparedPolities.featureIdsByPolity;
-    source.setData(preparedPolities.data);
+    if (!source) return undefined;
+    const applySlice = () => {
+      clearFeatureStates(map, hoveredIdsRef.current, 'hover');
+      hoveredIdsRef.current = [];
+      setHoveredPolity(null);
+      activeFeatureIdsRef.current = preparedPolities.featureIdsByPolity;
+      source.setData(preparedPolities.data);
+      lastPolityApplyRef.current = { revision: styleRevision, hasData: true };
+    };
+    const pendingFade = polityFadeRef.current;
+    const cancelFade = () => {
+      if (pendingFade.timer) window.clearTimeout(pendingFade.timer);
+      pendingFade.timer = 0;
+      pendingFade.active = false;
+    };
+    const firstApply = lastPolityApplyRef.current.revision !== styleRevision || !lastPolityApplyRef.current.hasData;
+    if (firstApply || prefersReducedMotion() || pendingFade.active) {
+      // Initial paint, style reload, reduced motion, or a tick faster than the previous fade: swap instantly.
+      cancelFade();
+      setPolityOpacityFactor(map, 1);
+      applySlice();
+      return undefined;
+    }
+    pendingFade.active = true;
+    setPolityOpacityFactor(map, POLITY_CROSSFADE_LOW_FACTOR);
+    pendingFade.timer = window.setTimeout(() => {
+      pendingFade.timer = 0;
+      if (mapRef.current !== map) {
+        pendingFade.active = false;
+        return;
+      }
+      applySlice();
+      setPolityOpacityFactor(map, 1);
+      window.setTimeout(() => { pendingFade.active = false; }, POLITY_CROSSFADE_RISE_MS);
+    }, POLITY_CROSSFADE_DIP_MS);
+    return undefined;
   }, [loadedShard, mapReady, preparedPolities, styleRevision]);
 
   useEffect(() => {
@@ -2064,6 +2130,26 @@ const MapLibreAtlasPrototype = ({
     }
   }, [baseStyle, mapReady, selectedYear, styleRevision]);
 
+  // Event entry flash: features whose event newly enters the visible year window get a
+  // justEntered timestamp property, a short CSS pulse overlay, and a transient caption.
+  const visibleEventIdsRef = useRef(null);
+  const eventPulsesRef = useRef([]);
+  const entryCaptionTimerRef = useRef(0);
+  const [entryCaption, setEntryCaption] = useState(null);
+
+  useEffect(() => () => {
+    eventPulsesRef.current.forEach((pulse) => {
+      window.clearTimeout(pulse.timer);
+      try {
+        pulse.marker.remove();
+      } catch (error) {
+        // The map container may already be gone.
+      }
+    });
+    eventPulsesRef.current = [];
+    if (entryCaptionTimerRef.current) window.clearTimeout(entryCaptionTimerRef.current);
+  }, []);
+
   useEffect(() => {
     if (!mapReady) return;
     const map = mapRef.current;
@@ -2071,6 +2157,51 @@ const MapLibreAtlasPrototype = ({
     if (!source) return;
     const prepared = eventFeatureCollection(events);
     eventLookupRef.current = prepared.eventLookup;
+    const nextIds = new Set();
+    prepared.data.features.forEach((feature) => nextIds.add(String(feature.id)));
+    const previousIds = visibleEventIdsRef.current;
+    // The first window after map startup seeds the baseline without flashing.
+    const entering = previousIds
+      ? prepared.data.features.filter((feature) => !previousIds.has(String(feature.id)))
+      : [];
+    visibleEventIdsRef.current = nextIds;
+    if (entering.length) {
+      const enteredAt = Date.now();
+      entering.forEach((feature) => {
+        feature.properties = { ...feature.properties, __miraJustEntered: enteredAt };
+      });
+      if (!prefersReducedMotion()) {
+        entering.slice(0, 8).forEach((feature) => {
+          const element = document.createElement('div');
+          element.className = 'mira-event-pulse';
+          element.setAttribute('aria-hidden', 'true');
+          element.appendChild(document.createElement('span'));
+          const marker = new Marker({ element }).setLngLat(feature.geometry.coordinates).addTo(map);
+          const pulse = {
+            marker,
+            timer: window.setTimeout(() => {
+              window.clearTimeout(pulse.timer);
+              eventPulsesRef.current = eventPulsesRef.current.filter((item) => item !== pulse);
+              try {
+                marker.remove();
+              } catch (error) {
+                // Marker may already be detached with the map.
+              }
+            }, 650),
+          };
+          eventPulsesRef.current.push(pulse);
+        });
+      }
+      const titles = entering.map((feature) => feature.properties.title).filter(Boolean).slice(0, 2);
+      if (titles.length) {
+        const captionAt = Date.now();
+        setEntryCaption({ at: captionAt, titles });
+        if (entryCaptionTimerRef.current) window.clearTimeout(entryCaptionTimerRef.current);
+        entryCaptionTimerRef.current = window.setTimeout(() => {
+          setEntryCaption((current) => (current && current.at === captionAt ? null : current));
+        }, 2500);
+      }
+    }
     source.setData(prepared.data);
   }, [events, mapReady, styleRevision]);
 
@@ -3039,6 +3170,13 @@ const MapLibreAtlasPrototype = ({
       <div className="maplibre-prototype__status">
         <CalendarClock size={13} /> {currentYearLabel} <span>·</span> {boundaryError ? 'Границы недоступны' : `${preparedPolities.data.features.length} исторических геометрий`}
       </div>
+
+      {entryCaption && (
+        <div key={entryCaption.at} className="mira-entry-caption" role="status">
+          <Sparkles size={12} />
+          <span>{entryCaption.titles.join(' · ')}</span>
+        </div>
+      )}
 
       <AiEventVisualizerModal
         event={aiVisualizerEvent}
