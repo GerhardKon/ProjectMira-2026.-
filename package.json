@@ -1,0 +1,12 @@
+{
+  "name": "project-mira",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MIRA - Global Historical Interactive Atlas",
+  "scripts": {
+    "postinstall": "cd frontend && npm install",
+    "build": "cd frontend && CI=false npm run build",
+    "start": "cd frontend && npm start",
+    "test": "cd frontend && npm test"
+  }
+}

@@ -43,6 +43,13 @@ const webpackConfig = {
       '@': path.resolve(__dirname, 'src'),
     },
     configure: (webpackConfig) => {
+      // Prevent dynamic import expression warnings from breaking CI builds
+      webpackConfig.module = webpackConfig.module || {};
+      webpackConfig.module.exprContextCritical = false;
+      webpackConfig.ignoreWarnings = [
+        ...(webpackConfig.ignoreWarnings || []),
+        /Critical dependency: the request of a dependency is an expression/,
+      ];
 
       // Disable hot reload completely if environment variable is set
       if (config.disableHotReload) {

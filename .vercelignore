@@ -1,0 +1,13 @@
+.venv
+legacy
+.git
+node_modules
+*/node_modules
+build
+frontend/build
+.work
+.cursor
+.emergent
+.manus
+.DS_Store
+*.zip

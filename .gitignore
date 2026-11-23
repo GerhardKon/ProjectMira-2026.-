@@ -50,6 +50,7 @@ manus-webdev.json
 .env
 .env.*
 !.env.example
+!frontend/.env
 
 # AI-agent local rules and workspaces
 .qoder/

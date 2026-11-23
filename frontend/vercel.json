@@ -1,0 +1,18 @@
+{
+  "buildCommand": "CI=false npm run build",
+  "outputDirectory": "build",
+  "env": {
+    "CI": "false"
+  },
+  "build": {
+    "env": {
+      "CI": "false"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
