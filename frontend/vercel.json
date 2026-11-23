@@ -11,7 +11,7 @@
   },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api|static|media|maplibre|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
