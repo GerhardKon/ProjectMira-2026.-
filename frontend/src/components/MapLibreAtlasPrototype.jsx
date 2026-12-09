@@ -2760,8 +2760,8 @@ const MapLibreAtlasPrototype = ({
         <div
           className="maplibre-prototype__event-hover-card"
           style={{
-            left: Math.min(Math.max(16, (hoveredEvent.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
-            top: Math.min(Math.max(64, (hoveredEvent.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 360),
+            left: Math.min(Math.max(16, (hoveredEvent.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
+            top: Math.min(Math.max(64, (hoveredEvent.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 380),
           }}
           role="dialog"
           aria-label={hoveredEvent.title}
@@ -2790,7 +2790,7 @@ const MapLibreAtlasPrototype = ({
                   setBrokenHoverImages((prev) => new Set(prev).add(hoveredEvent.imageUrl));
                 }}
               />
-              <span className="maplibre-prototype__event-hover-tag">📷 АРТЕФАКТ · {formatHistoricalYear(hoveredEvent.year)}</span>
+              <span className="maplibre-prototype__event-hover-tag">{formatHistoricalYear(hoveredEvent.year)}</span>
             </div>
           ) : (
             <span className="maplibre-prototype__hover-kicker">СОБЫТИЕ · {formatHistoricalYear(hoveredEvent.year)}</span>
@@ -2800,12 +2800,12 @@ const MapLibreAtlasPrototype = ({
             {hoveredEvent.shortDescription || hoveredEvent.description || hoveredEvent.fullText}
           </p>
           <small className="maplibre-prototype__event-hover-loc">
-            📍 {hoveredEvent.locationName || 'Историческое местоположение'}
+            {hoveredEvent.locationName || 'Историческая локация'}
           </small>
           {hoveredEvent.relatedDetails?.length > 0 && (
             <div className="maplibre-prototype__event-hover-connections">
               <span className="maplibre-prototype__event-hover-conn-title">
-                🔗 Связи ({hoveredEvent.relatedDetails.length}):
+                Связанные события ({hoveredEvent.relatedDetails.length})
               </span>
               <div className="maplibre-prototype__event-hover-conn-list">
                 {hoveredEvent.relatedDetails.slice(0, 2).map((rel) => (
@@ -2827,7 +2827,7 @@ const MapLibreAtlasPrototype = ({
               setHoveredEvent(null);
             }}
           >
-            Подробнее о событии →
+            Открыть событие →
           </button>
         </div>
       )}
@@ -2836,7 +2836,7 @@ const MapLibreAtlasPrototype = ({
         <div
           className="maplibre-prototype__cluster-hover-card"
           style={{
-            left: Math.min(Math.max(16, (hoveredCluster.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 300),
+            left: Math.min(Math.max(16, (hoveredCluster.screenX || 0) + 16), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
             top: Math.min(Math.max(64, (hoveredCluster.screenY || 0) - 24), (typeof window !== 'undefined' ? window.innerHeight : 800) - 340),
           }}
           role="dialog"
@@ -2858,12 +2858,11 @@ const MapLibreAtlasPrototype = ({
           <div className="maplibre-prototype__cluster-hover-header">
             <span className="maplibre-prototype__cluster-hover-badge">
               <span className="maplibre-prototype__cluster-hover-dot" />
-              <span>ГРУППА СОБЫТИЙ · {hoveredCluster.count}</span>
+              <span>ГРУППА · {hoveredCluster.count}</span>
             </span>
-            <span className="maplibre-prototype__cluster-hover-zoom-hint">🔍 Увеличить</span>
           </div>
           <strong className="maplibre-prototype__cluster-hover-title">
-            В этой локации {hoveredCluster.count} исторических событий:
+            События в этой области ({hoveredCluster.count})
           </strong>
           <div className="maplibre-prototype__cluster-hover-list">
             {(hoveredCluster.events || []).slice(0, 4).map((ev, idx) => (
@@ -2878,12 +2877,12 @@ const MapLibreAtlasPrototype = ({
             ))}
             {hoveredCluster.count > 4 && (
               <div className="maplibre-prototype__cluster-hover-more">
-                …и ещё {hoveredCluster.count - Math.min(hoveredCluster.events?.length || 0, 4)} в этой области
+                + ещё {hoveredCluster.count - Math.min(hoveredCluster.events?.length || 0, 4)}
               </div>
             )}
           </div>
           <span className="maplibre-prototype__cluster-hover-footer">
-            Нажмите на кластер, чтобы приблизить и раскрыть маркеры
+            Нажмите на кластер, чтобы приблизить область
           </span>
         </div>
       )}
@@ -2977,11 +2976,11 @@ const MapLibreAtlasPrototype = ({
           >
             <div className="maplibre-prototype__connection-header">
               <span className="maplibre-prototype__connection-badge">
-                🔗 {conn.relationType || 'ИСТОРИЧЕСКАЯ СВЯЗЬ'}
+                {conn.relationType || 'Историческая связь'}
               </span>
               {conn.yearsSpan != null && (
                 <span className="maplibre-prototype__connection-span">
-                  {conn.yearsSpan === 0 ? 'Синхронно' : `Интервал: ${conn.yearsSpan} лет`}
+                  {conn.yearsSpan === 0 ? 'Синхронно' : `${conn.yearsSpan} лет`}
                 </span>
               )}
               <button
@@ -3009,7 +3008,7 @@ const MapLibreAtlasPrototype = ({
                 <span className="maplibre-prototype__connection-event-year">{formatHistoricalYear(conn.sourceYear)}</span>
                 <strong>{conn.sourceTitle}</strong>
               </div>
-              <div className="maplibre-prototype__connection-arrow">➔</div>
+              <div className="maplibre-prototype__connection-arrow">→</div>
               <div
                 className="maplibre-prototype__connection-event-pill is-clickable"
                 onClick={() => {
@@ -3024,7 +3023,6 @@ const MapLibreAtlasPrototype = ({
             </div>
 
             <div className="maplibre-prototype__connection-body">
-              <strong className="maplibre-prototype__connection-prompt">В чём связь:</strong>
               <p className="maplibre-prototype__connection-text">{conn.narrative}</p>
             </div>
 
@@ -3038,7 +3036,7 @@ const MapLibreAtlasPrototype = ({
                     if (ev) navigateToHistoricalEvent(ev);
                   }}
                 >
-                  ⏳ К событию {formatHistoricalYear(conn.sourceYear)}
+                  К {formatHistoricalYear(conn.sourceYear)}
                 </button>
                 <button
                   type="button"
@@ -3048,7 +3046,7 @@ const MapLibreAtlasPrototype = ({
                     if (ev) navigateToHistoricalEvent(ev);
                   }}
                 >
-                  ⏳ Перенестись в {formatHistoricalYear(conn.targetYear)} →
+                  Перейти в {formatHistoricalYear(conn.targetYear)} →
                 </button>
               </div>
             )}
@@ -3146,7 +3144,7 @@ const MapLibreAtlasPrototype = ({
               return (
                 <div className="maplibre-prototype__event-card-relations">
                   <span className="maplibre-prototype__event-card-relations-title">
-                    🔗 Исторические связи ({relatedItems.length}):
+                    Исторические связи ({relatedItems.length})
                   </span>
                   <div className="maplibre-prototype__event-card-relations-list">
                     {relatedItems.slice(0, 3).map(({ targetEv, narrative }) => (
@@ -3175,16 +3173,16 @@ const MapLibreAtlasPrototype = ({
               className="maplibre-prototype__event-card-open-btn"
               onClick={() => onSelectEventRef.current?.(selectedMapEvent)}
             >
-              Подробнее в энциклопедии →
+              Открыть карточку →
             </button>
             <div className="maplibre-prototype__event-card-ai-actions">
               <button
                 type="button"
                 className="maplibre-prototype__event-card-ai-btn"
                 onClick={() => setAiVisualizerEvent(selectedMapEvent)}
-                title="Сгенерировать визуализацию исторического момента с помощью нейросети"
+                title="Визуальная реконструкция события"
               >
-                <Sparkles size={13} /> Сгенерировать событие (ИИ)
+                <Sparkles size={13} /> Реконструкция
               </button>
               <button
                 type="button"
@@ -3193,7 +3191,7 @@ const MapLibreAtlasPrototype = ({
                   setTutorEvent(selectedMapEvent);
                   setIsTutorOpen(true);
                 }}
-                title="Разобрать это событие с ИИ-педагогом (причинно-следственные связи, ЕГЭ/ОГЭ)"
+                title="Разобрать событие с ИИ-педагогом"
               >
                 <BrainCircuit size={13} /> ИИ-педагог
               </button>

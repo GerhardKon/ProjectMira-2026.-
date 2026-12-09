@@ -94,33 +94,31 @@ export default function AiEventVisualizerModal({ event, isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="ai-visualizer-modal bg-[#080d16] border border-amber-500/30 text-slate-100 max-w-4xl p-0 overflow-hidden shadow-2xl rounded-2xl gap-0 max-h-[92vh] flex flex-col">
+      <DialogContent showClose={false} className="ai-visualizer-modal bg-[#0a0e14] border border-white/10 text-slate-100 max-w-3xl p-0 overflow-hidden shadow-2xl rounded-2xl gap-0 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="p-5 border-b border-white/10 bg-gradient-to-r from-amber-500/10 via-transparent to-blue-500/10 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-white/[0.07] bg-[#0a0e14] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-inner">
-              <Sparkles size={20} />
+            <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-amber-400">
+              <Sparkles size={17} />
             </div>
             <div>
-              <DialogTitle className="text-lg font-bold text-slate-100 flex items-center gap-2 m-0">
-                Нейросетевая реконструкция события
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  MIRA AI Generator
-                </span>
+              <DialogTitle className="text-base font-semibold text-white flex items-center gap-2 m-0">
+                Визуальная реконструкция события
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-400 mt-0.5 flex items-center gap-3">
-                <span className="flex items-center gap-1"><Calendar size={12} className="text-amber-400" /> {yearLabel}</span>
-                <span>•</span>
-                <span className="flex items-center gap-1"><MapPin size={12} className="text-amber-400" /> {locationLabel}</span>
+              <DialogDescription className="text-xs text-slate-400 mt-0.5 flex items-center gap-2.5">
+                <span className="flex items-center gap-1"><Calendar size={12} className="text-slate-500" /> {yearLabel}</span>
+                <span className="text-white/20">·</span>
+                <span className="flex items-center gap-1"><MapPin size={12} className="text-slate-500" /> {locationLabel}</span>
               </DialogDescription>
             </div>
           </div>
           <button
             type="button"
             onClick={() => onClose(false)}
-            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
+            aria-label="Закрыть окно реконструкции"
+            className="w-8 h-8 rounded-lg hover:bg-white/[0.08] text-slate-400 hover:text-white flex items-center justify-center transition-colors"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
@@ -272,15 +270,15 @@ export default function AiEventVisualizerModal({ event, isOpen, onClose }) {
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-white/10 bg-slate-950 flex items-center justify-between">
-          <span className="text-[11px] text-slate-500 flex items-center gap-1">
-            <Info size={12} /> Заглушка прототипа MIRA AI Diffusion API
+        <div className="px-6 py-4 border-t border-white/[0.07] bg-[#0a0e14] flex items-center justify-between">
+          <span className="text-xs text-slate-500 flex items-center gap-1.5">
+            <Info size={13} /> Художественная реконструкция по историческому описанию
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => onClose(false)}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.05] transition-colors"
             >
               Закрыть
             </button>
@@ -288,10 +286,10 @@ export default function AiEventVisualizerModal({ event, isOpen, onClose }) {
               type="button"
               disabled={isGenerating}
               onClick={handleStartGeneration}
-              className="px-5 py-2.5 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-lg shadow-amber-500/20 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-white text-slate-950 hover:bg-slate-200 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
             >
               <Wand2 size={14} className={isGenerating ? 'animate-spin' : ''} />
-              {hasResult ? 'Перегенерировать другой ракурс' : 'Сгенерировать событие (ИИ)'}
+              {hasResult ? 'Сменить ракурс' : 'Сгенерировать сцену'}
             </button>
           </div>
         </div>

@@ -312,13 +312,13 @@ function AtlasHome({
         <div className="daily-story-card" role="complementary" aria-label="Сюжет дня">
           <div className="daily-story-card-head">
             <span className="panel-eyebrow">СЮЖЕТ ДНЯ</span>
-            <button type="button" className="daily-story-card-close" onClick={dismissDailyStory} aria-label="Скрыть сюжет дня"><X size={12} /></button>
+            <button type="button" className="daily-story-card-close" onClick={dismissDailyStory} aria-label="Скрыть сюжет дня"><X size={13} /></button>
           </div>
-          <strong className="daily-story-card-title">Сюжет дня: {dailyEvent.title}</strong>
+          <strong className="daily-story-card-title">{dailyEvent.title}</strong>
           <p className="daily-story-card-meta">{formatHistoricalYear(dailyEvent.year)}{dailyEvent.locationName ? ` · ${dailyEvent.locationName}` : ''}</p>
           <div className="daily-story-card-actions">
             <button type="button" onClick={() => onSelectEvent(dailyEvent)}>Открыть</button>
-            <button type="button" onClick={handleDailyStoryShowOnMap}>Показать на карте</button>
+            <button type="button" onClick={handleDailyStoryShowOnMap}>На карте</button>
           </div>
         </div>
       )}

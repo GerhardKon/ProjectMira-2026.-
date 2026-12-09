@@ -1,5 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bookmark, BookmarkCheck, BrainCircuit, CalendarDays, Check, ChevronDown, ChevronUp, ExternalLink, GitFork, GraduationCap, LayoutGrid, Link2, MapPin, Share2, Sparkles, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
+  BrainCircuit,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  FileText,
+  GitFork,
+  MapPin,
+  Share2,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { categoryById, getEventCategoryIds, getPrimaryCategory } from '../data/historicalTaxonomy';
 import { formatHistoricalYear } from '../data/timelinePeriods';
@@ -8,8 +25,19 @@ import EventGraphView from './EventGraphView';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
 
-const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisualizeEvent, isFavorite = false, onToggleFavorite }) => {
-  const [isFullTextOpen, setIsFullTextOpen] = useState(false);
+const LONG_TEXT_THRESHOLD = 680;
+
+const EventModal = ({
+  event,
+  events = [],
+  isOpen,
+  onClose,
+  onSelectEvent,
+  onVisualizeEvent,
+  isFavorite = false,
+  onToggleFavorite,
+}) => {
+  const [isFullTextExpanded, setIsFullTextExpanded] = useState(false);
   const [shareState, setShareState] = useState('idle');
   const [modalTab, setModalTab] = useState('article'); // 'article' | 'graph'
   const [mediaImageError, setMediaImageError] = useState(false);
@@ -19,18 +47,24 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
 
   const relatedEvents = useMemo(() => {
     if (!event?.relatedEvents?.length) return [];
-    const relatedIds = new Set(event.relatedEvents);
-    return events.filter((candidate) => relatedIds.has(candidate.id)).sort((a, b) => a.year - b.year);
+    const relatedIds = new Set(event.relatedEvents.map((id) => String(id)));
+    return events
+      .filter((candidate) => relatedIds.has(String(candidate.id)))
+      .sort((a, b) => a.year - b.year);
   }, [event, events]);
 
   const media = useMemo(() => getEventMedia(event), [event]);
+
+  useEffect(() => {
+    setIsFullTextExpanded(false);
+    setModalTab('article');
+  }, [event?.id]);
 
   useEffect(() => {
     if (!event) return;
     setMediaImageError(false);
     setWikiMedia(null);
 
-    // If we have a verified media image and no error, skip wiki lookup
     if (media?.imageUrl && !mediaImageError) return;
 
     let active = true;
@@ -53,7 +87,7 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
 
     if (articleTitle) {
       fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(articleTitle)}`, {
-        headers: { Accept: 'application/json' }
+        headers: { Accept: 'application/json' },
       })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
@@ -63,7 +97,7 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
             setWikiMedia({
               imageUrl: url,
               imageCaption: data.description || event.title,
-              imageAttribution: `Википедия (${lang.toUpperCase()}) / Всемирная историческая энциклопедия`,
+              imageAttribution: `Википедия (${lang.toUpperCase()})`,
             });
           }
         })
@@ -75,22 +109,37 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
     };
   }, [event, media?.imageUrl, mediaImageError]);
 
-  const activeMedia = (!mediaImageError && media?.imageUrl) ? media : wikiMedia;
+  const activeMedia = !mediaImageError && media?.imageUrl ? media : wikiMedia;
 
   if (!event) return null;
 
-  const sources = (event.sources || event.archiveLinks || []).filter((source) => source?.url && source.url !== '#');
-  const hasWikipediaSource = sources.some((source) => /wikipedia\.org/i.test(source.url));
-  const hasAdditionalSource = sources.some((source) => !/wikipedia\.org/i.test(source.url));
-  const categories = getEventCategoryIds(event).map((id) => categoryById[id]).filter(Boolean);
+  const sources = (event.sources || event.archiveLinks || []).filter(
+    (source) => source?.url && source.url !== '#'
+  );
+  const categories = getEventCategoryIds(event)
+    .map((id) => categoryById[id])
+    .filter(Boolean);
   const primaryCategory = getPrimaryCategory(event);
-  const eventDate = Number.isFinite(event.year) ? formatHistoricalYear(event.year) : (event.date || 'Дата уточняется');
-  const hasMapCoordinates = Number.isFinite(Number(event.latitude)) && Number.isFinite(Number(event.longitude));
+  const eventDate = Number.isFinite(event.year)
+    ? formatHistoricalYear(event.year)
+    : event.date || 'Дата уточняется';
+  const hasMapCoordinates =
+    Number.isFinite(Number(event.latitude)) && Number.isFinite(Number(event.longitude));
+
+  const leadText = (event.description || '').trim();
+  const rawFullText = (event.fullText || '').trim();
+  const hasDistinctFullText = Boolean(rawFullText && rawFullText !== leadText);
+  const bodyNarrative = hasDistinctFullText ? rawFullText : (!leadText ? rawFullText : '');
+  const isLongNarrative = bodyNarrative.length > LONG_TEXT_THRESHOLD;
+  const displayedNarrative =
+    isLongNarrative && !isFullTextExpanded
+      ? `${bodyNarrative.slice(0, LONG_TEXT_THRESHOLD).trimEnd()}…`
+      : bodyNarrative;
+
+  const imageUrl = activeMedia?.imageUrl || event.image || null;
 
   const shareEvent = async () => {
     const text = `${event.title} — ${eventDate}${event.locationName ? ` · ${event.locationName}` : ''}`;
-    // Глубокая ссылка «событие + год + полития»: ?event=<id>&year=<год>&polity=<ид>.
-    // Старый формат «только событие» остаётся частным случаем: year/polity необязательны.
     const shareParams = new URLSearchParams();
     if (event.id !== undefined && event.id !== null) shareParams.set('event', String(event.id));
     if (Number.isFinite(event.year)) shareParams.set('year', String(event.year));
@@ -98,8 +147,9 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
     if (primaryPolityId) shareParams.set('polity', String(primaryPolityId));
     const shareUrl = `${window.location.origin}${window.location.pathname}${shareParams.toString() ? `?${shareParams}` : ''}`;
     try {
-      if (navigator.share) await navigator.share({ title: event.title, text, url: shareUrl });
-      else {
+      if (navigator.share) {
+        await navigator.share({ title: event.title, text, url: shareUrl });
+      } else {
         await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
         setShareState('copied');
         window.setTimeout(() => setShareState('idle'), 1800);
@@ -112,215 +162,376 @@ const EventModal = ({ event, events = [], isOpen, onClose, onSelectEvent, onVisu
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={(open) => {
-        if (!open) {
-          setIsFullTextOpen(false);
-          setShareState('idle');
-        }
-        onClose(open);
-      }}>
-      <DialogContent showClose={false} className="event-dialog bg-black/95 border border-white/10 text-white max-w-5xl p-0 overflow-hidden shadow-2xl rounded-2xl gap-0 max-h-[90vh] flex flex-col">
-        <div className="event-dialog-scroll">
-          <div className="event-hero" style={{ '--event-accent': primaryCategory.color }}>
-            <div
-              className="event-hero-image"
-              style={{
-                backgroundImage: activeMedia?.imageUrl
-                  ? `url("${activeMedia.imageUrl}")`
-                  : (event.image ? `url("${event.image}")` : undefined)
-              }}
-            />
-            <div className="event-hero-shade" />
-            <button type="button" aria-label="Закрыть карточку" onClick={() => onClose(false)} className="event-close"><X size={18} /></button>
-            <div className="event-hero-copy">
-              <div className="event-category-row">
-                {categories.slice(0, 3).map((category) => <span className="event-category-chip" key={category.id} style={{ '--category-color': category.color }}>{category.label}</span>)}
-                {event.examTags?.map((tag) => <span className="event-category-chip event-exam-chip" key={tag}>{tag}</span>)}
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsFullTextExpanded(false);
+            setShareState('idle');
+          }
+          onClose(open);
+        }}
+      >
+        <DialogContent
+          showClose={false}
+          className="event-dialog"
+          style={{ '--event-accent': primaryCategory.color }}
+        >
+          {/* Minimalist sticky top bar */}
+          <div className="event-topbar">
+            <div className="event-tabs-segmented" role="tablist" aria-label="Разделы события">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalTab === 'article'}
+                className={`event-seg-btn ${modalTab === 'article' ? 'is-active' : ''}`}
+                onClick={() => setModalTab('article')}
+              >
+                <FileText size={14} />
+                <span>Обзор</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalTab === 'graph'}
+                className={`event-seg-btn ${modalTab === 'graph' ? 'is-active' : ''}`}
+                onClick={() => setModalTab('graph')}
+              >
+                <GitFork size={14} />
+                <span>Связи</span>
+                {relatedEvents.length > 0 && (
+                  <span className="event-seg-count">{relatedEvents.length}</span>
+                )}
+              </button>
+            </div>
+
+            <div className="event-topbar-actions">
+              {hasMapCoordinates && (
+                <button
+                  type="button"
+                  className="event-icon-action event-icon-action--map"
+                  onClick={() => onVisualizeEvent?.(event)}
+                  title="Показать на карте"
+                >
+                  <Compass size={15} />
+                  <span>На карте</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`event-icon-action ${isFavorite ? 'is-saved' : ''}`}
+                onClick={() => onToggleFavorite?.(event.id)}
+                aria-pressed={isFavorite}
+                aria-label={isFavorite ? 'Убрать из сохранённых' : 'Сохранить событие'}
+                title={isFavorite ? 'Сохранено в библиотеке' : 'Сохранить в библиотеку'}
+              >
+                {isFavorite ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+              </button>
+              <button
+                type="button"
+                className={`event-icon-action ${shareState === 'copied' ? 'is-copied' : ''}`}
+                onClick={shareEvent}
+                aria-label="Поделиться ссылкой"
+                title={
+                  shareState === 'copied'
+                    ? 'Ссылка скопирована'
+                    : shareState === 'unavailable'
+                      ? 'Не удалось скопировать'
+                      : 'Поделиться ссылкой'
+                }
+              >
+                {shareState === 'copied' ? <Check size={15} /> : <Share2 size={15} />}
+              </button>
+              <span className="event-topbar-divider" aria-hidden="true" />
+              <button
+                type="button"
+                aria-label="Закрыть окно события"
+                onClick={() => onClose(false)}
+                className="event-close-btn"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          <div className="event-dialog-scroll">
+            {/* Clean Editorial Header */}
+            <header className="event-header">
+              <div className="event-badges-row">
+                {categories.slice(0, 3).map((category) => (
+                  <span
+                    className="event-tag"
+                    key={category.id}
+                    style={{ '--tag-color': category.color }}
+                  >
+                    <span className="event-tag-dot" />
+                    {category.label}
+                  </span>
+                ))}
+                {event.examTags?.map((tag) => (
+                  <span className="event-tag event-tag--exam" key={tag}>
+                    {tag}
+                  </span>
+                ))}
               </div>
-              <DialogTitle className="event-title">{event.title}</DialogTitle>
-              <DialogDescription className="event-meta-row">
-                <span><CalendarDays size={14} /> {eventDate}</span>
-                <span><MapPin size={14} /> {event.locationName || 'Регион уточняется'}</span>
+
+              <DialogTitle className="event-heading">{event.title}</DialogTitle>
+
+              <DialogDescription asChild>
+                <div className="event-submeta">
+                  <span className="event-submeta-item event-submeta-date">
+                    <CalendarDays size={14} />
+                    <strong>{eventDate}</strong>
+                    {event.datePrecision && event.datePrecision !== 'год' && event.datePrecision !== 'день' && (
+                      <em className="event-precision-pill">{event.datePrecision}</em>
+                    )}
+                  </span>
+                  <span className="event-submeta-sep" aria-hidden="true">·</span>
+                  <span className="event-submeta-item">
+                    <MapPin size={14} />
+                    <span>{event.locationName || event.region || 'Локация уточняется'}</span>
+                  </span>
+                </div>
               </DialogDescription>
-            </div>
-          </div>
+            </header>
 
-          <div className="event-modal-tabs">
-            <button
-              type="button"
-              className={`event-tab-btn ${modalTab === 'article' ? 'is-active' : ''}`}
-              onClick={() => setModalTab('article')}
-            >
-              <LayoutGrid size={13} /> Статья и источники
-            </button>
-            <button
-              type="button"
-              className={`event-tab-btn ${modalTab === 'graph' ? 'is-active' : ''}`}
-              onClick={() => setModalTab('graph')}
-            >
-              <GitFork size={13} /> Граф исторических связей
-            </button>
-          </div>
+            {modalTab === 'graph' ? (
+              <div className="event-graph-pane">
+                <EventGraphView
+                  currentEvent={event}
+                  allEvents={events}
+                  onSelectEvent={(selected) => {
+                    onSelectEvent?.(selected);
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="event-body-grid">
+                <main className="event-main-col">
+                  {leadText && <p className="event-lead">{leadText}</p>}
 
-          {modalTab === 'graph' ? (
-            <div className="event-graph-wrapper p-4">
-              <EventGraphView
-                currentEvent={event}
-                allEvents={events}
-                onSelectEvent={(selected) => {
-                  onSelectEvent?.(selected);
-                }}
-              />
-            </div>
-          ) : (
-            <div className="event-content-grid">
-              <main className="event-article-column">
-              <p className="event-summary">{event.description}</p>
-              {activeMedia?.imageUrl && (
-                <div className="event-archival-photo-block">
-                  <div className="event-archival-photo-frame">
-                    <img
-                      src={activeMedia.imageUrl}
-                      alt={activeMedia.imageCaption || event.title}
-                      className="event-archival-photo-img"
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        if (activeMedia === media) {
-                          setMediaImageError(true);
-                        } else {
-                          setWikiMedia(null);
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="event-archival-photo-legend">
-                    <span className="event-archival-caption">{activeMedia.imageCaption}</span>
-                    {activeMedia.imageAttribution && (
-                      <small className="event-archival-attr">{activeMedia.imageAttribution}</small>
+                  {imageUrl && (
+                    <figure className="event-figure">
+                      <div className="event-figure-frame">
+                        <img
+                          src={imageUrl}
+                          alt={activeMedia?.imageCaption || event.title}
+                          className="event-figure-img"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => {
+                            if (activeMedia === media) {
+                              setMediaImageError(true);
+                            } else {
+                              setWikiMedia(null);
+                            }
+                          }}
+                        />
+                      </div>
+                      {(activeMedia?.imageCaption || activeMedia?.imageAttribution) && (
+                        <figcaption className="event-figcaption">
+                          {activeMedia.imageCaption && <span>{activeMedia.imageCaption}</span>}
+                          {activeMedia.imageAttribution && (
+                            <small>{activeMedia.imageAttribution}</small>
+                          )}
+                        </figcaption>
+                      )}
+                    </figure>
+                  )}
+
+                  {bodyNarrative && (
+                    <section className="event-prose-section">
+                      <h3 className="event-section-label">Исторический контекст</h3>
+                      <p className="event-prose">{displayedNarrative}</p>
+                      {isLongNarrative && (
+                        <button
+                          type="button"
+                          className="event-prose-toggle"
+                          onClick={() => setIsFullTextExpanded((prev) => !prev)}
+                        >
+                          <span>{isFullTextExpanded ? 'Свернуть текст' : 'Читать полностью'}</span>
+                          {isFullTextExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      )}
+                    </section>
+                  )}
+
+                  {event.significanceReason && (
+                    <div className="event-significance-callout">
+                      <span className="event-section-label">Историческое значение</span>
+                      <p>{event.significanceReason}</p>
+                    </div>
+                  )}
+
+                  {event.mapAnchorLocationName && (
+                    <p className="event-anchor-note">
+                      <MapPin size={13} />
+                      <span>Точка привязки на карте: {event.mapAnchorLocationName}</span>
+                    </p>
+                  )}
+
+                  {relatedEvents.length > 0 && (
+                    <section className="event-related-section">
+                      <div className="event-related-head">
+                        <h3 className="event-section-label">Связанные события</h3>
+                        <button
+                          type="button"
+                          className="event-graph-jump"
+                          onClick={() => setModalTab('graph')}
+                        >
+                          Открыть граф связей →
+                        </button>
+                      </div>
+                      <div className="event-related-cards">
+                        {relatedEvents.map((related) => {
+                          const relCat = getPrimaryCategory(related);
+                          return (
+                            <button
+                              type="button"
+                              key={related.id}
+                              onClick={() => onSelectEvent?.(related)}
+                              className="event-related-card"
+                            >
+                              <span
+                                className="event-related-dot"
+                                style={{ background: relCat.color }}
+                              />
+                              <div className="event-related-copy">
+                                <strong>{related.title}</strong>
+                                <span>
+                                  {Number.isFinite(related.year)
+                                    ? formatHistoricalYear(related.year)
+                                    : related.date || ''}
+                                  {related.locationName ? ` · ${related.locationName}` : ''}
+                                </span>
+                              </div>
+                              <ArrowUpRight size={14} className="event-related-arrow" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+                </main>
+
+                <aside className="event-side-col">
+                  {/* Structured details */}
+                  <div className="event-side-card">
+                    <h3 className="event-section-label">Справка</h3>
+                    <dl className="event-facts-list">
+                      <div className="event-fact-row">
+                        <dt>Период</dt>
+                        <dd>{eventDate}</dd>
+                      </div>
+                      {event.datePrecision && (
+                        <div className="event-fact-row">
+                          <dt>Датировка</dt>
+                          <dd>{event.datePrecision}</dd>
+                        </div>
+                      )}
+                      {event.region && (
+                        <div className="event-fact-row">
+                          <dt>Макрорегион</dt>
+                          <dd>{event.region}</dd>
+                        </div>
+                      )}
+                      {event.locationName && (
+                        <div className="event-fact-row">
+                          <dt>Место</dt>
+                          <dd>{event.locationName}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {event.participants?.length > 0 && (
+                      <div className="event-participants-block">
+                        <span className="event-sub-label">
+                          <Users size={12} /> Ключевые фигуры и стороны
+                        </span>
+                        <div className="event-participants-chips">
+                          {event.participants.map((participant) => (
+                            <span key={participant} className="event-participant-chip">
+                              {participant}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
-                </div>
-              )}
-              {event.datePrecision && (
-                <p className="event-date-note"><span className="event-note-marker" /> Датировка: {event.datePrecision}. Для древних периодов это может быть оценка или условная граница.</p>
-              )}
-              {event.mapAnchorLocationName && (
-                <p className="event-map-anchor"><MapPin size={14} /> На земном глобусе маркер обозначает: {event.mapAnchorLocationName}; место события указано отдельно выше.</p>
-              )}
 
-              {event.participants?.length > 0 && (
-                <div className="event-participants">
-                  <p className="event-section-kicker">УЧАСТНИКИ И ОБЩЕСТВА</p>
-                  <div className="event-participant-list">{event.participants.map((participant) => <span key={participant}>{participant}</span>)}</div>
-                </div>
-              )}
+                  {/* Clean Sources */}
+                  <div className="event-side-card">
+                    <h3 className="event-section-label">Источники</h3>
+                    {sources.length > 0 ? (
+                      <div className="event-sources-clean">
+                        {sources.map((source, index) => (
+                          <a
+                            key={`${source.url}-${index}`}
+                            href={source.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="event-source-item"
+                          >
+                            <span>{source.label || source.title || 'Открыть источник'}</span>
+                            <ArrowUpRight size={14} />
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="event-side-muted">
+                        Обзорная справочная запись корпуса MIRA.
+                      </p>
+                    )}
+                  </div>
 
-              <section className={`event-fulltext ${isFullTextOpen ? 'is-open' : ''}`}>
-                <div className="event-fulltext-body">
-                  <p className="event-section-kicker">КОНТЕКСТ И ПОСЛЕДСТВИЯ</p>
-                  <p>{isFullTextOpen ? (event.fullText || event.description) : `${(event.fullText || event.description).slice(0, 205)}${(event.fullText || event.description).length > 205 ? '…' : ''}`}</p>
-                  {event.significanceReason && <p className="event-context-note">{event.significanceReason}</p>}
-                </div>
-                <button type="button" className="event-expand" onClick={() => setIsFullTextOpen((open) => !open)}>
-                  {isFullTextOpen ? 'Свернуть' : 'Читать полностью'} {isFullTextOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                </button>
-              </section>
-
-              {relatedEvents.length > 0 && (
-                <section className="event-related">
-                  <p className="event-section-kicker">СВЯЗИ В ХРОНОЛОГИИ</p>
-                  <div className="event-related-list">
-                    {relatedEvents.map((related) => (
-                      <button type="button" key={related.id} onClick={() => onSelectEvent?.(related)} className="event-related-item">
-                        <span>{related.title}</span>
-                        <small>{Number.isFinite(related.year) ? formatHistoricalYear(related.year) : (related.date || '')}</small>
+                  {/* Minimalist AI Tools */}
+                  <div className="event-side-card event-ai-card">
+                    <h3 className="event-section-label">Анализ и реконструкция</h3>
+                    <div className="event-ai-stack">
+                      <button
+                        type="button"
+                        className="event-tool-btn"
+                        onClick={() => setIsAiTutorOpen(true)}
+                      >
+                        <BrainCircuit size={15} className="event-tool-icon event-tool-icon--sky" />
+                        <div className="event-tool-copy">
+                          <strong>Разобрать с ИИ-педагогом</strong>
+                          <span>Причины, итоги и вопросы ЕГЭ/ОГЭ</span>
+                        </div>
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        className="event-tool-btn"
+                        onClick={() => setIsAiVisualizerOpen(true)}
+                      >
+                        <Sparkles size={15} className="event-tool-icon event-tool-icon--amber" />
+                        <div className="event-tool-copy">
+                          <strong>Визуальная реконструкция</strong>
+                          <span>Сгенерировать сцену эпохи</span>
+                        </div>
+                      </button>
+                    </div>
                   </div>
-                </section>
-              )}
-            </main>
-
-            <aside className="event-source-column">
-              <div className="event-context-card">
-                <p className="event-section-kicker">КАК ЧИТАТЬ КАРТОЧКУ</p>
-                <p>События помещены в контекст, а не ранжированы по «величию». Датировка может быть спорной или условной — смотрите помету рядом с годом.</p>
+                </aside>
               </div>
-              <div className="event-sources-card">
-                <p className="event-section-kicker">ИСТОЧНИКИ ДЛЯ ПРОВЕРКИ</p>
-                {sources.length ? (
-                  <div className="event-source-list">
-                    {sources.map((source, index) => (
-                      <a key={`${source.url}-${index}`} href={source.url} target="_blank" rel="noreferrer noopener" className="event-source-link">
-                        <span><Link2 size={14} /> {source.label || source.title}</span><ExternalLink size={13} />
-                      </a>
-                    ))}
-                  </div>
-                ) : <p className="event-source-missing">Для этой записи ссылка на источник ещё не добавлена. Текст следует считать краткой обзорной заметкой, а не цитатой из первичного документа.</p>}
-                <p className="event-source-footnote">
-                  {hasWikipediaSource && hasAdditionalSource
-                    ? 'Википедия дана как справочная отправная точка; рядом указан дополнительный источник для сверки.'
-                    : hasWikipediaSource
-                      ? 'Википедия — справочный источник, а не первоисточник; проверяйте ключевые утверждения по другим материалам.'
-                      : 'Ссылки ведут к справочным или институциональным материалам; важные тезисы стоит сверять по нескольким источникам.'}
-                </p>
-              </div>
-              <div className="event-actions">
-                <div className="event-ai-actions">
-                  <button
-                    type="button"
-                    className="atlas-button event-ai-gen-button"
-                    onClick={() => setIsAiVisualizerOpen(true)}
-                    title="Сгенерировать визуализацию исторического момента с помощью нейросети"
-                  >
-                    <Sparkles size={14} /> Сгенерировать (ИИ)
-                  </button>
-                  <button
-                    type="button"
-                    className="atlas-button event-ai-tutor-button"
-                    onClick={() => setIsAiTutorOpen(true)}
-                    title="Разобрать это событие с ИИ-педагогом (причинно-следственные связи, ЕГЭ/ОГЭ)"
-                  >
-                    <BrainCircuit size={14} /> ИИ-педагог
-                  </button>
-                </div>
-                {hasMapCoordinates ? (
-                  <button type="button" className="atlas-button event-visualize-button" onClick={() => onVisualizeEvent?.(event)}>
-                    <MapPin size={15} /> Визуализировать на карте
-                  </button>
-                ) : <p className="event-map-coordinate-missing">У этой записи пока нет координат для карты.</p>}
-                <div className="event-actions-secondary">
-                  <button type="button" className={`atlas-button event-save-button ${isFavorite ? 'is-saved' : ''}`} onClick={() => onToggleFavorite?.(event.id)} aria-pressed={isFavorite}>
-                    {isFavorite ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                    {isFavorite ? 'Сохранено' : 'Сохранить'}
-                  </button>
-                  <button type="button" className="atlas-button event-share-button" onClick={shareEvent}>
-                    {shareState === 'copied' ? <Check size={15} /> : <Share2 size={15} />}
-                    {shareState === 'copied' ? 'Скопировано' : shareState === 'unavailable' ? 'Не удалось поделиться' : 'Поделиться'}
-                  </button>
-                </div>
-              </div>
-            </aside>
+            )}
           </div>
-        )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
 
-    <AiEventVisualizerModal
-      event={event}
-      isOpen={isAiVisualizerOpen}
-      onClose={() => setIsAiVisualizerOpen(false)}
-    />
+      <AiEventVisualizerModal
+        event={event}
+        isOpen={isAiVisualizerOpen}
+        onClose={() => setIsAiVisualizerOpen(false)}
+      />
 
-    <AiHistoryTutorModal
-      isOpen={isAiTutorOpen}
-      onClose={() => setIsAiTutorOpen(false)}
-      selectedYear={event?.year}
-      activeEvent={event}
-    />
-  </>
+      <AiHistoryTutorModal
+        isOpen={isAiTutorOpen}
+        onClose={() => setIsAiTutorOpen(false)}
+        selectedYear={event?.year}
+        activeEvent={event}
+      />
+    </>
   );
 };
 
