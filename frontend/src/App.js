@@ -15,6 +15,8 @@ import RegionalHintCard from './components/RegionalHintCard';
 import AiHistoryTutorModal from './components/AiHistoryTutorModal';
 import CityHistoryModal from './components/CityHistoryModal';
 import IndigenousTribeModal from './components/IndigenousTribeModal';
+import PersonDossierModal from './components/PersonDossierModal';
+import ArtifactModal from './components/ArtifactModal';
 import { getCityById } from './data/historicalCitiesData';
 import { storyTours } from './data/storyToursData';
 import { pickDailyEvent, dailyStoryPool, dailyStoryDateKey, DAILY_STORY_DISMISS_KEY } from './data/dailyStory';
@@ -29,7 +31,7 @@ import { examHistoricalEvents } from './data/examHistoricalEvents';
 import { modernAndGlobalEventsSupplement } from './data/modernAndGlobalEventsSupplement';
 import { globalTwentiethCenturySupplement } from './data/globalTwentiethCenturySupplement';
 import { historicalConnectionsSupplement } from './data/historicalConnectionsSupplement';
-import { russiaEurasiaMasterEncyclopedia } from './data/russia';
+import { russiaEurasiaMasterEncyclopedia, russiaEpochsSupplement } from './data/russia';
 import { normalizeLegacyEvents } from './data/legacyEventCorrections';
 import { EVENT_POLITY_MAP, POLITY_PROFILE_INDEX } from './data/eventPolityIndex';
 import { applyPolityFilter } from './data/polityEventFilter';
@@ -91,6 +93,7 @@ const allHistoricalEvents = [
   ...globalTwentiethCenturySupplement,
   ...historicalConnectionsSupplement,
   ...russiaEurasiaMasterEncyclopedia,
+  ...russiaEpochsSupplement,
 ].map((event) => {
   // Single join point: attach the offline polity match (scripts/attachPolityIds.mjs) so the
   // polity filter and profiles can read event.polityIds without touching the source corpora.
@@ -521,6 +524,8 @@ function App() {
   const [activeSurface, setActiveSurface] = useState(null);
   const [selectedPolity, setSelectedPolity] = useState(null);
   const [selectedCity, setSelectedCity] = useState(null);
+  const [selectedPerson, setSelectedPerson] = useState(null);
+  const [selectedArtifact, setSelectedArtifact] = useState(null);
   const [selectedRegionalHint, setSelectedRegionalHint] = useState(null);
   const [selectedTribe, setSelectedTribe] = useState(null);
   const [isGlobalTutorOpen, setIsGlobalTutorOpen] = useState(false);
@@ -529,6 +534,9 @@ function App() {
     photos: true,
     boundaries: true,
     cities: true,
+    russiaTerritories: true,
+    russiaPersons: true,
+    russiaArtifacts: true,
     indigenousTribes: true,
     tradeRoutes: true,
     eurasiaArchive: false,
@@ -728,6 +736,8 @@ function App() {
           mapLayers={mapLayers}
           onSelectEvent={handleSelectEvent}
           onSelectCity={setSelectedCity}
+          onSelectPerson={setSelectedPerson}
+          onSelectArtifact={setSelectedArtifact}
           onBoundaryCoverage={setBoundaryCoverage}
           selectedPolity={selectedPolity}
           onSelectPolity={handleSelectPolity}
@@ -811,10 +821,40 @@ function App() {
           events={allHistoricalEvents}
           isOpen={isModalOpen}
           onSelectEvent={handleSelectEvent}
+          onSelectPerson={(person) => {
+            setIsModalOpen(false);
+            setSelectedPerson(person);
+          }}
+          onSelectArtifact={(artifact) => {
+            setIsModalOpen(false);
+            setSelectedArtifact(artifact);
+          }}
           onVisualizeEvent={handleVisualizeEvent}
           isFavorite={selectedEvent ? favoriteIds.includes(selectedEvent.id) : false}
           onToggleFavorite={toggleFavorite}
           onClose={handleCloseModal}
+        />
+
+        <PersonDossierModal
+          person={selectedPerson}
+          isOpen={Boolean(selectedPerson)}
+          onClose={() => setSelectedPerson(null)}
+          onFocusLocation={(loc) => {
+            if (Number.isFinite(loc?.year)) setSelectedYear(loc.year);
+            useAtlasStore.getState().setFocusedLocation(loc);
+          }}
+          onSelectEvent={handleSelectEvent}
+          events={allHistoricalEvents}
+        />
+
+        <ArtifactModal
+          artifact={selectedArtifact}
+          isOpen={Boolean(selectedArtifact)}
+          onClose={() => setSelectedArtifact(null)}
+          onFocusLocation={(loc) => {
+            if (Number.isFinite(loc?.year)) setSelectedYear(loc.year);
+            useAtlasStore.getState().setFocusedLocation(loc);
+          }}
         />
 
         <CityHistoryModal

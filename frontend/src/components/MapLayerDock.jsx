@@ -1,9 +1,12 @@
 import React from 'react';
-import { Camera, Cloud, Flag, Landmark, Layers3, Map, Route, ScrollText, Share2, Sparkles, Users, X } from 'lucide-react';
+import { Award, Camera, Cloud, Flag, Landmark, Layers3, Map, Route, ScrollText, Share2, Sparkles, User, Users, X } from 'lucide-react';
 
 const layers = [
   { id: 'events', label: 'События', icon: Flag },
   { id: 'cities', label: 'Исторические города', icon: Landmark },
+  { id: 'russiaTerritories', label: 'Культуры и границы РФ', icon: Map },
+  { id: 'russiaPersons', label: 'Исторические личности', icon: User },
+  { id: 'russiaArtifacts', label: 'Артефакты и предметы', icon: Award },
   { id: 'indigenousTribes', label: 'Народы и племена континентов', icon: Users },
   { id: 'tradeRoutes', label: 'Исторические пути Евразии', icon: Route },
   { id: 'eurasiaArchive', label: 'Архивная карта Евразии', icon: ScrollText },

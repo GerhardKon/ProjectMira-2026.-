@@ -21,6 +21,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 import { categoryById, getEventCategoryIds, getPrimaryCategory } from '../data/historicalTaxonomy';
 import { formatHistoricalYear } from '../data/timelinePeriods';
 import { getEventMedia } from '../data/historicalMediaRegistry';
+import {
+  RUSSIA_PERSONS,
+  RUSSIA_ARTIFACTS,
+  findPersonsForEvent,
+  findArtifactsForEvent,
+} from '../data/russia';
 import EventGraphView from './EventGraphView';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
 import AiHistoryTutorModal from './AiHistoryTutorModal';
@@ -33,6 +39,8 @@ const EventModal = ({
   isOpen,
   onClose,
   onSelectEvent,
+  onSelectPerson,
+  onSelectArtifact,
   onVisualizeEvent,
   isFavorite = false,
   onToggleFavorite,
@@ -54,6 +62,8 @@ const EventModal = ({
   }, [event, events]);
 
   const media = useMemo(() => getEventMedia(event), [event]);
+  const linkedPersons = useMemo(() => findPersonsForEvent(event, RUSSIA_PERSONS), [event]);
+  const linkedArtifacts = useMemo(() => findArtifactsForEvent(event, RUSSIA_ARTIFACTS, 2), [event]);
 
   useEffect(() => {
     setIsFullTextExpanded(false);
@@ -449,15 +459,56 @@ const EventModal = ({
                           <Users size={12} /> Ключевые фигуры и стороны
                         </span>
                         <div className="event-participants-chips">
-                          {event.participants.map((participant) => (
-                            <span key={participant} className="event-participant-chip">
-                              {participant}
-                            </span>
-                          ))}
+                          {event.participants.map((participant) => {
+                            const matchedPerson = linkedPersons.find((p) => {
+                              const pLow = p.name.toLowerCase();
+                              const partLow = String(participant).toLowerCase();
+                              return pLow.includes(partLow) || partLow.includes(pLow);
+                            });
+                            if (matchedPerson && onSelectPerson) {
+                              return (
+                                <button
+                                  key={participant}
+                                  type="button"
+                                  className="event-participant-chip"
+                                  style={{ cursor: 'pointer', borderColor: 'rgba(56, 189, 248, 0.35)', color: '#bae6fd' }}
+                                  onClick={() => onSelectPerson(matchedPerson)}
+                                  title="Открыть досье личности"
+                                >
+                                  {participant}
+                                </button>
+                              );
+                            }
+                            return (
+                              <span key={participant} className="event-participant-chip">
+                                {participant}
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
                   </div>
+
+                  {linkedArtifacts.length > 0 && onSelectArtifact && (
+                    <div className="event-side-card">
+                      <h3 className="event-section-label">Артефакты эпохи</h3>
+                      <div className="event-sources-clean">
+                        {linkedArtifacts.map((art) => (
+                          <button
+                            key={art.id}
+                            type="button"
+                            className="event-source-item"
+                            style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
+                            onClick={() => onSelectArtifact(art)}
+                          >
+                            <span>{art.title}</span>
+                            <ArrowUpRight size={14} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Clean Sources */}
                   <div className="event-side-card">

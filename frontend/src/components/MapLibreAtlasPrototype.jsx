@@ -21,6 +21,14 @@ import { buildRussianTextFieldExpression, isRussianLabelExpression, localizeMapN
 import { buildHistoricalRoutesGeoJson, getClosestArchivalMapForYear } from '../data/eurasiaHistoricalCartography';
 import { getSupplementalPolitiesForYear } from '../data/supplementalHistoricalPolities';
 import { buildIndigenousPeoplesGeoJson, getIndigenousTribeById } from '../data/indigenousPeoplesData';
+import {
+  RUSSIA_ALL_TERRITORIES,
+  RUSSIA_PERSONS,
+  RUSSIA_ARTIFACTS,
+  buildTerritoriesGeoJson,
+  buildPersonsGeoJson,
+  buildArtifactsGeoJson,
+} from '../data/russia';
 import { BOUNDARY_INDEX_URL, boundaryChunkUrl, boundaryColdStartPlan, boundaryColdStartProgress } from '../lib/boundaryColdStart';
 import RegionalHintCard from './RegionalHintCard';
 import AiEventVisualizerModal from './AiEventVisualizerModal';
@@ -828,6 +836,119 @@ function installPrototypeLayers(map) {
     });
   }
 
+  // Russia & Eurasia branch layers (-3000 to 2026)
+  if (!map.getSource('mira-russia-territories')) {
+    map.addSource('mira-russia-territories', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-russia-territories-fill')) {
+    map.addLayer({
+      id: 'mira-russia-territories-fill',
+      type: 'fill',
+      source: 'mira-russia-territories',
+      paint: {
+        'fill-color': ['coalesce', ['get', 'color'], '#38bdf8'],
+        'fill-opacity': ['case', ['==', ['get', 'precision'], 'diffuse'], 0.14, 0.2],
+      },
+    });
+  }
+  if (!map.getLayer('mira-russia-territories-outline')) {
+    map.addLayer({
+      id: 'mira-russia-territories-outline',
+      type: 'line',
+      source: 'mira-russia-territories',
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#38bdf8'],
+        'line-width': ['case', ['==', ['get', 'precision'], 'diffuse'], 1.2, 1.8],
+        'line-opacity': 0.65,
+        'line-dasharray': [2, 2],
+      },
+    });
+  }
+
+  if (!map.getSource('mira-russia-persons')) {
+    map.addSource('mira-russia-persons', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-russia-persons-points')) {
+    map.addLayer({
+      id: 'mira-russia-persons-points',
+      type: 'circle',
+      source: 'mira-russia-persons',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 5, 6, 8],
+        'circle-color': '#38bdf8',
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#0a0e14',
+      },
+    });
+  }
+  if (!map.getLayer('mira-russia-persons-labels')) {
+    map.addLayer({
+      id: 'mira-russia-persons-labels',
+      type: 'symbol',
+      source: 'mira-russia-persons',
+      minzoom: 2.5,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 11,
+        'text-offset': [0, 1.3],
+        'text-anchor': 'top',
+      },
+      paint: {
+        'text-color': '#e0f2fe',
+        'text-halo-color': '#0a0e14',
+        'text-halo-width': 1.4,
+      },
+    });
+  }
+
+  if (!map.getSource('mira-russia-artifacts')) {
+    map.addSource('mira-russia-artifacts', {
+      type: 'geojson',
+      data: EMPTY_FEATURE_COLLECTION,
+    });
+  }
+  if (!map.getLayer('mira-russia-artifacts-points')) {
+    map.addLayer({
+      id: 'mira-russia-artifacts-points',
+      type: 'circle',
+      source: 'mira-russia-artifacts',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 4.5, 6, 7.5],
+        'circle-color': '#f59e0b',
+        'circle-stroke-width': 1.8,
+        'circle-stroke-color': '#0a0e14',
+      },
+    });
+  }
+  if (!map.getLayer('mira-russia-artifacts-labels')) {
+    map.addLayer({
+      id: 'mira-russia-artifacts-labels',
+      type: 'symbol',
+      source: 'mira-russia-artifacts',
+      minzoom: 3.0,
+      layout: {
+        'text-field': ['get', 'title'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 10.5,
+        'text-offset': [0, 1.25],
+        'text-anchor': 'top',
+        'text-max-width': 14,
+      },
+      paint: {
+        'text-color': '#fef3c7',
+        'text-halo-color': '#0a0e14',
+        'text-halo-width': 1.4,
+      },
+    });
+  }
+
   if (!map.getLayer('mira-tribes-aura')) {
     map.addLayer({
       id: 'mira-tribes-aura',
@@ -1219,6 +1340,8 @@ const MapLibreAtlasPrototype = ({
   onReturn,
   onSelectEvent,
   onSelectCity,
+  onSelectPerson,
+  onSelectArtifact,
   onBoundaryCoverage,
   mapLayers = null,
   onToggleLayer = null,
@@ -1251,6 +1374,10 @@ const MapLibreAtlasPrototype = ({
   const onSelectEventRef = useRef(onSelectEvent);
   const onSelectCityRef = useRef(onSelectCity);
   onSelectCityRef.current = onSelectCity;
+  const onSelectPersonRef = useRef(onSelectPerson);
+  onSelectPersonRef.current = onSelectPerson;
+  const onSelectArtifactRef = useRef(onSelectArtifact);
+  onSelectArtifactRef.current = onSelectArtifact;
   const archiveStyleAutoAppliedRef = useRef(false);
   const manualBasemapOverrideRef = useRef(false);
   const lastRomeFocusRequestRef = useRef(romeFocusRequest);
@@ -2032,6 +2159,32 @@ const MapLibreAtlasPrototype = ({
       if (map.getLayer('mira-event-connections-hit')) map.on('click', 'mira-event-connections-hit', handleConnectionClick);
       if (map.getLayer('mira-event-connection-endpoints-point')) map.on('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
       if (map.getLayer('mira-event-connection-endpoints-label')) map.on('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
+      const handleRussiaPersonClick = (clickEvent) => {
+        const feature = clickEvent.features?.[0];
+        const personId = feature?.properties?.id;
+        if (!personId) return;
+        const found = RUSSIA_PERSONS.find((p) => p.id === personId);
+        if (found) {
+          clickEvent.originalEvent?.stopPropagation?.();
+          onSelectPersonRef.current?.(found);
+        }
+      };
+
+      const handleRussiaArtifactClick = (clickEvent) => {
+        const feature = clickEvent.features?.[0];
+        const artifactId = feature?.properties?.id;
+        if (!artifactId) return;
+        const found = RUSSIA_ARTIFACTS.find((a) => a.id === artifactId);
+        if (found) {
+          clickEvent.originalEvent?.stopPropagation?.();
+          onSelectArtifactRef.current?.(found);
+        }
+      };
+
+      if (map.getLayer('mira-russia-persons-points')) map.on('click', 'mira-russia-persons-points', handleRussiaPersonClick);
+      if (map.getLayer('mira-russia-persons-labels')) map.on('click', 'mira-russia-persons-labels', handleRussiaPersonClick);
+      if (map.getLayer('mira-russia-artifacts-points')) map.on('click', 'mira-russia-artifacts-points', handleRussiaArtifactClick);
+      if (map.getLayer('mira-russia-artifacts-labels')) map.on('click', 'mira-russia-artifacts-labels', handleRussiaArtifactClick);
       if (map.getLayer('mira-tribes-circles')) map.on('click', 'mira-tribes-circles', handleTribeClick);
       if (map.getLayer('mira-tribes-squares')) map.on('click', 'mira-tribes-squares', handleTribeClick);
       if (map.getLayer('mira-tribes-labels')) map.on('click', 'mira-tribes-labels', handleTribeClick);
@@ -2055,6 +2208,10 @@ const MapLibreAtlasPrototype = ({
         if (map.getLayer('mira-event-connections-hit')) map.off('click', 'mira-event-connections-hit', handleConnectionClick);
         if (map.getLayer('mira-event-connection-endpoints-point')) map.off('click', 'mira-event-connection-endpoints-point', handleConnectionEndpointClick);
         if (map.getLayer('mira-event-connection-endpoints-label')) map.off('click', 'mira-event-connection-endpoints-label', handleConnectionEndpointClick);
+        if (map.getLayer('mira-russia-persons-points')) map.off('click', 'mira-russia-persons-points', handleRussiaPersonClick);
+        if (map.getLayer('mira-russia-persons-labels')) map.off('click', 'mira-russia-persons-labels', handleRussiaPersonClick);
+        if (map.getLayer('mira-russia-artifacts-points')) map.off('click', 'mira-russia-artifacts-points', handleRussiaArtifactClick);
+        if (map.getLayer('mira-russia-artifacts-labels')) map.off('click', 'mira-russia-artifacts-labels', handleRussiaArtifactClick);
         if (map.getLayer('mira-tribes-circles')) map.off('click', 'mira-tribes-circles', handleTribeClick);
         if (map.getLayer('mira-tribes-squares')) map.off('click', 'mira-tribes-squares', handleTribeClick);
         if (map.getLayer('mira-tribes-labels')) map.off('click', 'mira-tribes-labels', handleTribeClick);
@@ -2328,6 +2485,50 @@ const MapLibreAtlasPrototype = ({
       }
     }
   }, [mapReady, selectedYear, styleRevision, indigenousTribesVisible]);
+
+  const russiaTerritoriesVisible = mapLayers ? (mapLayers.russiaTerritories !== false) : true;
+  const russiaPersonsVisible = mapLayers ? (mapLayers.russiaPersons !== false) : true;
+  const russiaArtifactsVisible = mapLayers ? (mapLayers.russiaArtifacts !== false) : true;
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    const terrSource = map.getSource('mira-russia-territories');
+    if (terrSource) {
+      terrSource.setData(
+        russiaTerritoriesVisible
+          ? buildTerritoriesGeoJson(RUSSIA_ALL_TERRITORIES, selectedYear)
+          : EMPTY_FEATURE_COLLECTION
+      );
+    }
+
+    const personsSource = map.getSource('mira-russia-persons');
+    if (personsSource) {
+      personsSource.setData(
+        russiaPersonsVisible
+          ? buildPersonsGeoJson(RUSSIA_PERSONS, selectedYear)
+          : EMPTY_FEATURE_COLLECTION
+      );
+    }
+
+    const artifactsSource = map.getSource('mira-russia-artifacts');
+    if (artifactsSource) {
+      artifactsSource.setData(
+        russiaArtifactsVisible
+          ? buildArtifactsGeoJson(RUSSIA_ARTIFACTS, selectedYear)
+          : EMPTY_FEATURE_COLLECTION
+      );
+    }
+  }, [
+    mapReady,
+    selectedYear,
+    styleRevision,
+    russiaTerritoriesVisible,
+    russiaPersonsVisible,
+    russiaArtifactsVisible,
+  ]);
 
   const eurasiaArchiveVisible = Boolean(mapLayers?.eurasiaArchive);
   useEffect(() => {

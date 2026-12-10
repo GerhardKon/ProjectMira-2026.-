@@ -143,4 +143,34 @@ export const getRussiaEventById = (id) => {
   return russiaEurasiaMasterEncyclopedia.find(e => e.id === id);
 };
 
+// Unified Russia & Eurasia branch layers (-3000 to 2026)
+import { ANCIENT_CULTURES_TERRITORIES } from './territories/ancientCultures';
+import { MEDIEVAL_POLITIES_TERRITORIES } from './territories/medievalPolities';
+import { IMPERIAL_SOVIET_MODERN_TERRITORIES } from './territories/imperialSovietModern';
+import { RUSSIA_CITIES_CHRONOLOGY } from './cities/russiaCitiesChronology';
+import { RUSSIA_PERSONS } from './persons/russiaPersons';
+import { RUSSIA_ARTIFACTS } from './artifacts/russiaArtifacts';
+import { ARCHIVAL_MAPS_REGISTRY, getArchivalMapForYear } from './maps/archivalMapsRegistry';
+import { russiaEpochsSupplement } from './epochsSupplement';
+
+export const RUSSIA_ALL_TERRITORIES = [
+  ...ANCIENT_CULTURES_TERRITORIES,
+  ...MEDIEVAL_POLITIES_TERRITORIES,
+  ...IMPERIAL_SOVIET_MODERN_TERRITORIES,
+];
+
+export {
+  ANCIENT_CULTURES_TERRITORIES,
+  MEDIEVAL_POLITIES_TERRITORIES,
+  IMPERIAL_SOVIET_MODERN_TERRITORIES,
+  RUSSIA_CITIES_CHRONOLOGY,
+  RUSSIA_PERSONS,
+  RUSSIA_ARTIFACTS,
+  ARCHIVAL_MAPS_REGISTRY,
+  getArchivalMapForYear,
+  russiaEpochsSupplement,
+};
+
+export * from './schema';
+
 export default russiaEurasiaMasterEncyclopedia;
